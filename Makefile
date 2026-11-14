@@ -27,13 +27,15 @@ syntax:
 	@bash -n install.sh
 	@echo "==> Checking Bash syntax (bin/devclean)..."
 	@bash -n bin/devclean
+	@echo "==> Checking Bash syntax (githooks/pre-commit)..."
+	@bash -n githooks/pre-commit
 	@echo "==> Syntax check passed!"
 
 # ShellCheck static analysis
 shellcheck:
 	@echo "==> Running ShellCheck..."
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck install.sh bin/devclean; \
+		shellcheck install.sh bin/devclean githooks/pre-commit; \
 		echo "==> ShellCheck passed!"; \
 	else \
 		echo "    ShellCheck not installed, skipping (brew install shellcheck)"; \

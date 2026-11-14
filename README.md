@@ -192,6 +192,17 @@ chmod +x ~/.local/bin/devclean
 
 (`~/.local/bin` must be on your `PATH`; otherwise run it as `~/.local/bin/devclean`.)
 
+#### Keeping Work Details Out of This Repo
+
+This repo is public, and `~/.claude/settings.json` links to `.claude/settings.json` here, so anything Claude Code saves to your user settings shows up as a change in this repo. A pre-commit hook in `githooks/` (enabled by `./install.sh`) refuses commits where:
+
+- `.claude/settings.json` has an `autoMode` block. Auto mode's settings describe your work setup, and Claude Code reads them only from user settings, so they can't move to a project's own files either.
+- an added line contains a term you've blocked. Add terms to this clone's own git config, so the list stays private:
+
+  ```bash
+  git config --add dotfiles.blockedTerm <term>
+  ```
+
 #### Modern Aliases
 - `l`: List files with eza (icons + git status)
 - `la`: List all files including hidden
@@ -235,6 +246,8 @@ Check out [software.md](software.md) for recommended applications and tools.
 │       └── config            # Ghostty terminal configuration
 ├── bin/
 │   └── devclean              # Developer cache cleanup, linked into ~/.local/bin
+├── githooks/
+│   └── pre-commit            # Keeps work details out of commits
 ├── skills/
 │   └── <skill-name>/         # Codex skills linked into ~/.codex/skills
 ├── .zshrc                    # Main ZSH configuration

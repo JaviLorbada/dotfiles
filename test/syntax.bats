@@ -52,3 +52,16 @@ load test_helper
   run shellcheck "${DOTFILES_DIR}/bin/devclean"
   [ "$status" -eq 0 ]
 }
+
+@test "githooks/pre-commit has valid syntax for the bash that ships with macOS" {
+  run /bin/bash -n "${DOTFILES_DIR}/githooks/pre-commit"
+  [ "$status" -eq 0 ]
+}
+
+@test "shellcheck passes on githooks/pre-commit" {
+  if ! command -v shellcheck &> /dev/null; then
+    skip "shellcheck not installed"
+  fi
+  run shellcheck "${DOTFILES_DIR}/githooks/pre-commit"
+  [ "$status" -eq 0 ]
+}

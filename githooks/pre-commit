@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#
+# Stops commits that would publish work details in this public repo.
+#
+# ~/.claude/settings.json links to .claude/settings.json here, so whatever
+# Claude Code saves to your user settings shows up as a change in this repo,
+# including auto mode's notes about where you work.
+#
+# Blocked:
+#   - .claude/settings.json with an "autoMode" block
+#   - added lines containing a term listed with
+#     git config --add dotfiles.blockedTerm <term>
+#     The terms live in this clone's .git/config, so they stay private too.
+
+set -euo pipefail
+
+problems=0
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+if grep -qx '.claude/settings.json' <<< "$staged"; then
+  settings="$(git show :.claude/settings.json)"
+  if grep -q '"autoMode"' <<< "$settings"; then
+    echo "pre-commit: .claude/settings.json has an \"autoMode\" block, which describes your work setup." >&2
+    echo "  Remove the block, or leave the file out of this commit: git restore --staged .claude/settings.json" >&2
+    problems=1
+  fi
+fi
+
+terms="$(git config --get-all dotfiles.blockedTerm || true)"
+while IFS= read -r file; do
+  [[ -n "$file" && -n "$terms" ]] || continue
+  added="$(git diff --cached -U0 --no-color -- "$file" | grep -E '^\+' | grep -vE '^\+\+\+ ' || true)"
+  while IFS= read -r term; do
+    [[ -n "$term" ]] || continue
+    if grep -qiF -- "$term" <<< "$added"; then
+      echo "pre-commit: $file adds a line with a blocked term (see git config --get-all dotfiles.blockedTerm)." >&2
+      problems=1
+    fi
+  done <<< "$terms"
+done <<< "$staged"
+
+exit "$problems"

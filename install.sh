@@ -59,6 +59,15 @@ if [ -f "$DEVCLEAN_SOURCE" ]; then
 fi
 
 # ============================================================================
+# Git hooks (keep work details out of this public repo)
+# ============================================================================
+if [ -f "$DOTFILES_DIR/githooks/pre-commit" ]; then
+    echo "Setting up git hooks..."
+    git -C "$DOTFILES_DIR" config core.hooksPath githooks
+    echo "Git hooks enabled from githooks/"
+fi
+
+# ============================================================================
 # Ghostty Configuration
 # ============================================================================
 GHOSTTY_CONFIG_DIR="$HOME/.config/ghostty"
