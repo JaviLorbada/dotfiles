@@ -576,6 +576,7 @@ print_derived_data_parts() {
 }
 
 # Size in KB that `brew cleanup --prune=all` would free, from its dry run.
+# Homebrew counts in thousands: its 1 KB is 1000 bytes.
 homebrew_kb() {
   if ! command -v brew >/dev/null 2>&1; then
     echo 0
@@ -586,22 +587,47 @@ homebrew_kb() {
       for (i = 1; i <= NF; i++) if ($i == "approximately") v = $(i + 1)
       u = v
       sub(/^[0-9.]+/, "", u)
-      m = (u == "B") ? 1 / 1024 : (u == "KB") ? 1 : (u == "MB") ? 1024 : (u == "GB") ? 1048576 : (u == "TB") ? 1073741824 : 0
-      kb = (v + 0) * m
+      m = (u == "B") ? 1 : (u == "KB") ? 1e3 : (u == "MB") ? 1e6 : (u == "GB") ? 1e9 : (u == "TB") ? 1e12 : 0
+      kb = (v + 0) * m / 1024
     }
-    END { printf "%d\n", kb }'
+    END { printf "%d\n", kb + 0.5 }'
 }
 
-human() {
-  awk -v kb="$1" 'BEGIN {
-    if (kb >= 1048576) printf "%.1f GB", kb / 1048576
-    else if (kb >= 1024) printf "%d MB", kb / 1024
-    else printf "%d KB", kb
+# A size in bytes the way Finder shows it: in thousands, rounded.
+human_bytes() {
+  awk -v bytes="$1" 'BEGIN {
+    if (bytes >= 999500000) printf "%.1f GB", bytes / 1e9
+    else if (bytes >= 999500) printf "%d MB", int((bytes + 500000) / 1000000)
+    else printf "%d KB", int((bytes + 500) / 1000)
   }'
 }
 
-free_kb() {
-  df -k "$HOME" | awk 'NR == 2 { print $4 }'
+# A size in KB (as du counts them, 1024 bytes each), shown like Finder does.
+human() {
+  human_bytes "$(($1 * 1024))"
+}
+
+# Bytes free on the home folder's volume as Finder shows it, which includes
+# what macOS frees on its own when space runs low. Falls back to df.
+free_bytes() {
+  local bytes
+  bytes="$(finder_free_bytes)"
+  case "$bytes" in
+    "" | *[!0-9]*) df -k "$HOME" | awk 'NR == 2 { printf "%.0f\n", $4 * 1024 }' ;;
+    *) echo "$bytes" ;;
+  esac
+}
+
+finder_free_bytes() {
+  osascript -l JavaScript - "$HOME" 2>/dev/null <<'EOF' || true
+ObjC.import('Foundation');
+function run(argv) {
+  const key = 'NSURLVolumeAvailableCapacityForImportantUsageKey';
+  const values = $.NSURL.fileURLWithPath(argv[0]).resourceValuesForKeysError($([key]), null);
+  const bytes = values.isNil() ? undefined : ObjC.unwrap(values.objectForKey(key));
+  return typeof bytes === 'number' ? String(bytes) : '';
+}
+EOF
 }
 
 # Resolves symlinks so two paths to the same app compare equal.
@@ -649,7 +675,8 @@ print_xcodes() {
 }
 
 # Simulator runtimes as tab-separated rows: id, name, size in KB, last used
-# date (- if never), days since last used (-1 if never), simulator count.
+# date (- if never), days since last used (-1 if never), simulator count, and
+# the folder of the download macOS keeps for it (- if none to count).
 runtime_rows() {
   local runtimes devices
   command -v xcrun >/dev/null 2>&1 || return 0
@@ -663,7 +690,30 @@ function run(argv) {
   const runtimes = JSON.parse(argv[0]);
   const devices = JSON.parse(argv[1]).devices || {};
   const now = Date.now();
-  return Object.keys(runtimes).map((id) => {
+  // The .asset folder holding the download a runtime was installed from.
+  const assetFolder = (path) => {
+    const match = /^(.*\.asset)(\/|$)/.exec(path || '');
+    return match ? match[1] : '';
+  };
+  const ids = Object.keys(runtimes);
+  const namedBy = {};
+  ids.forEach((id) => {
+    const folder = assetFolder(runtimes[id].parentImagePath);
+    if (folder) namedBy[folder] = (namedBy[folder] || 0) + 1;
+  });
+  // Counted only when it's a separate download for this runtime alone: not
+  // named by other runtimes too, and not holding any runtime's own files
+  // (this one's included), which sizeBytes already counts.
+  const keptDownload = (id) => {
+    const folder = assetFolder(runtimes[id].parentImagePath);
+    if (!folder || namedBy[folder] > 1) return '-';
+    const holdsRuntime = ids.some((any) => {
+      const path = runtimes[any].path || '';
+      return path === folder || path.indexOf(folder + '/') === 0;
+    });
+    return holdsRuntime ? '-' : folder;
+  };
+  return ids.map((id) => {
     const r = runtimes[id];
     const identifier = r.runtimeIdentifier || '';
     return {
@@ -675,12 +725,13 @@ function run(argv) {
       used: r.lastUsedAt ? r.lastUsedAt.slice(0, 10) : '-',
       days: r.lastUsedAt ? Math.floor((now - Date.parse(r.lastUsedAt)) / 86400000) : -1,
       sims: (devices[identifier] || []).length,
+      download: keptDownload(id),
     };
   }).sort((a, b) =>
     a.platform.localeCompare(b.platform) ||
     b.version.localeCompare(a.version, undefined, { numeric: true })
   ).map((r) =>
-    [r.id, r.platform + ' ' + r.version + ' (' + r.build + ')', r.kb, r.used, r.days, r.sims].join('\t')
+    [r.id, r.platform + ' ' + r.version + ' (' + r.build + ')', r.kb, r.used, r.days, r.sims, r.download].join('\t')
   ).join('\n');
 }
 EOF
@@ -688,12 +739,18 @@ EOF
 
 # Simulator runtimes, flagging ones that look unused. Never deleted.
 print_runtimes() {
-  local id name kb used days sims note reason count=0 flagged=0
+  local id name kb used days sims download download_kb note reason count=0 flagged=0
 
   echo "Simulator runtimes"
-  while IFS=$'\t' read -r id name kb used days sims; do
+  while IFS=$'\t' read -r id name kb used days sims download; do
     [[ -n "$id" ]] || continue
     count=$((count + 1))
+
+    # The runtime's size includes the download macOS keeps for it
+    if [[ -n "$download" && "$download" != "-" ]]; then
+      download_kb="$(du -sk "$download" 2>/dev/null | awk '{ print $1 }')" || true
+      kb=$((kb + ${download_kb:-0}))
+    fi
 
     if [[ "$used" == "-" ]]; then
       note="never used"
@@ -850,7 +907,7 @@ main() {
   else
     printf '  %-55s %10s\n' "Total" "$(human "$total")"
   fi
-  printf '  %-55s %10s\n' "Free space now" "$(human "$(free_kb)")"
+  printf '  %-55s %10s\n' "Free space now" "$(human_bytes "$(free_bytes)")"
   echo
 
   if [[ "$run" -eq 0 ]]; then
@@ -869,13 +926,13 @@ main() {
   fi
 
   confirm "$total"
-  before="$(free_kb)"
+  before="$(free_bytes)"
   for id in $found; do
     echo "  Deleting $(label "$id" "$(count_lines "$work_dir/$id")")..."
     clean "$id" "$work_dir/$id"
   done
   echo
-  echo "Done. Free space: $(human "$before") -> $(human "$(free_kb)")"
+  echo "Done. Free space: $(human_bytes "$before") -> $(human_bytes "$(free_bytes)")"
 }
 
 main "$@"

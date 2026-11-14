@@ -430,7 +430,7 @@ EOF
 
   run "$DEVCLEAN"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"iOS 27.0 (24A434)"*"8.0 GB"*"used $(date -u +%Y-%m-%d), 2 simulators"* ]] || false
+  [[ "$output" == *"iOS 27.0 (24A434)"*"8.6 GB"*"used $(date -u +%Y-%m-%d), 2 simulators"* ]] || false
   [[ "$output" == *"iOS 17.5 (21F79)"*"used 2020-01-01, 0 simulators"* ]] || false
   [[ "$output" == *"no simulators. Remove with: xcrun simctl runtime delete OLD-RUNTIME"* ]] || false
   [[ "$output" != *"delete RECENT-RUNTIME"* ]] || false
@@ -754,4 +754,101 @@ STUB
   [ "$status" -eq 0 ]
   [[ "$output" == *"Project folders: ~/Development, ~/dev (not found: ~/Developer, ~/Documents/Workspace, ~/Projects)"* ]] || false
   [[ "$output" == *"SwiftPM .build folders (1)"* ]] || false
+}
+
+# =============================================================================
+# Sizes and free space as Finder shows them
+# =============================================================================
+
+# Makes xcrun report runtimes from runtimes.json, with no simulators
+stub_runtime_list() {
+  echo '{ "devices": {} }' > "${TEST_TEMP_DIR}/devices.json"
+  stub xcrun <<'STUB'
+case "$*" in
+  "simctl runtime list -j") cat "$TEST_TEMP_DIR/runtimes.json" ;;
+  "simctl list devices -j") cat "$TEST_TEMP_DIR/devices.json" ;;
+esac
+STUB
+}
+
+# One runtimes.json entry: runtime_json <id> <version> <sizeBytes> <path> [parentImagePath]
+runtime_json() {
+  printf '"%s": { "build": "%s", "version": "%s", "sizeBytes": %s, "path": "%s", %s"runtimeIdentifier": "com.apple.CoreSimulator.SimRuntime.iOS-%s", "lastUsedAt": "%s" }' \
+    "$1" "$1" "$2" "$3" "$4" "${5:+\"parentImagePath\": \"$5\", }" "${2//./-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+
+@test "devclean shows sizes in thousands, rounded, like Finder" {
+  stub_runtime_list
+  printf '{ %s, %s, %s }\n' \
+    "$(runtime_json KB1 21.0 1024 /nowhere/a)" \
+    "$(runtime_json MB1 20.0 50000000 /nowhere/b)" \
+    "$(runtime_json GB1 19.0 12345678901 /nowhere/c)" > "${TEST_TEMP_DIR}/runtimes.json"
+
+  run "$DEVCLEAN"
+  [ "$status" -eq 0 ]
+  grep -qE '^  iOS 21\.0 \(KB1\) +1 KB ' <<< "$output"
+  grep -qE '^  iOS 20\.0 \(MB1\) +50 MB ' <<< "$output"
+  grep -qE '^  iOS 19\.0 \(GB1\) +12\.3 GB ' <<< "$output"
+}
+
+@test "devclean counts the download macOS keeps for a runtime in its size" {
+  local assets="${TEST_TEMP_DIR}/AssetsV2"
+  stub_runtime_list
+  mkdir -p "$assets/own.asset/AssetData" "$assets/shared.asset/AssetData" "$assets/busy.asset/AssetData"
+  for folder in own shared busy; do
+    dd if=/dev/zero of="$assets/$folder.asset/AssetData/image.dmg" bs=1024 count=2048 2>/dev/null
+  done
+  # OWN keeps a download no one else uses. SHARED1 and SHARED2 name the same
+  # one. BUSY names a folder that holds HOLDER's own files.
+  printf '{ %s, %s, %s, %s, %s }\n' \
+    "$(runtime_json OWN 21.0 100000000 /cryptex/own.dmg "$assets/own.asset/AssetData/image.dmg")" \
+    "$(runtime_json SHARED1 20.0 100000000 /cryptex/shared1.dmg "$assets/shared.asset/AssetData/image.dmg")" \
+    "$(runtime_json SHARED2 19.0 100000000 /cryptex/shared2.dmg "$assets/shared.asset/AssetData/image.dmg")" \
+    "$(runtime_json BUSY 18.0 100000000 /cryptex/busy.dmg "$assets/busy.asset/AssetData/image.dmg")" \
+    "$(runtime_json HOLDER 17.0 100000000 "$assets/busy.asset/AssetData")" > "${TEST_TEMP_DIR}/runtimes.json"
+
+  run "$DEVCLEAN"
+  [ "$status" -eq 0 ]
+  grep -qE '^  iOS 21\.0 \(OWN\) +102 MB ' <<< "$output"
+  grep -qE '^  iOS 20\.0 \(SHARED1\) +100 MB ' <<< "$output"
+  grep -qE '^  iOS 19\.0 \(SHARED2\) +100 MB ' <<< "$output"
+  grep -qE '^  iOS 18\.0 \(BUSY\) +100 MB ' <<< "$output"
+  grep -qE '^  iOS 17\.0 \(HOLDER\) +100 MB ' <<< "$output"
+}
+
+@test "devclean doesn't count a download folder that holds the runtime's own files" {
+  local assets="${TEST_TEMP_DIR}/AssetsV2"
+  stub_runtime_list
+  mkdir -p "$assets/self.asset/AssetData"
+  dd if=/dev/zero of="$assets/self.asset/AssetData/image.dmg" bs=1024 count=2048 2>/dev/null
+  # SELF's own files live in the same .asset folder as its parentImagePath, so
+  # sizeBytes already covers them.
+  printf '{ %s }\n' \
+    "$(runtime_json SELF 21.0 100000000 "$assets/self.asset/AssetData/Restore/self.dmg" "$assets/self.asset/AssetData/image.dmg")" \
+    > "${TEST_TEMP_DIR}/runtimes.json"
+
+  run "$DEVCLEAN"
+  [ "$status" -eq 0 ]
+  grep -qE '^  iOS 21\.0 \(SELF\) +100 MB ' <<< "$output"
+}
+
+@test "devclean reports free space the way Finder does" {
+  stub osascript <<< 'echo 123456789012'
+  fill "${HOME}/${DERIVED_DATA_PATH}"
+
+  run "$DEVCLEAN"
+  [ "$status" -eq 0 ]
+  grep -qE '^  Free space now +123\.5 GB$' <<< "$output"
+
+  run "$DEVCLEAN" --run --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Done. Free space: 123.5 GB -> 123.5 GB"* ]] || false
+}
+
+@test "devclean falls back to df for free space when Finder's figure isn't available" {
+  stub osascript <<< 'exit 1'
+
+  run "$DEVCLEAN"
+  [ "$status" -eq 0 ]
+  grep -qE '^  Free space now +[0-9.]+ (GB|MB|KB)$' <<< "$output"
 }
