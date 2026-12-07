@@ -15,95 +15,49 @@ Modern terminal dotfiles with zsh configuration, modern CLI tools, and sensible 
 
 ## Quick Start
 
-### Prerequisites
+On a new Mac (or to bring an existing one up to date):
 
-1. **Install Homebrew** (if not already installed):
-   ```bash
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   ```
+```bash
+xcode-select --install   # Command Line Tools, for git. Wait for it to finish.
+git clone https://github.com/JaviLorbada/dotfiles ~/Documents/Workspace/dotfiles
+~/Documents/Workspace/dotfiles/setup.sh
+```
 
-2. **Install oh-my-zsh**:
-   ```bash
-   sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-   ```
+`setup.sh` is safe to run again. It skips what's already done, and:
 
-### Installation
+1. installs Homebrew
+2. asks you to sign in to the App Store, then installs everything in the [Brewfile](Brewfile): apps, CLI tools and Nerd Fonts. [software.md](software.md) lists them. Every Mac gets the same list
+3. installs oh-my-zsh with the `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins, and the Claude Code CLI
+4. runs `install.sh`, which links the shell, git, Ghostty and Claude Code settings into your home folder
+5. runs `gh auth login`. Pick SSH and let it create and upload a new key for this Mac. Each Mac gets its own key; keys are never synced
+6. adds your private extras and clones your repos (see [Private extras](#private-extras))
+7. adds this Mac's SSH key to GitHub as a signing key, if you sign commits
+8. lists what's left: install Xcode with `xcodes` (it needs your Apple ID), then run `setup.sh` again to get SwiftLint, which needs Xcode
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/JaviLorbada/dotfiles ~/Documents/Workspace/dotfiles
-   cd ~/Documents/Workspace/dotfiles
-   ```
+Then open Ghostty. It uses JetBrainsMono Nerd Font, so `eza` shows icons. In another terminal, pick a Nerd Font in its settings.
 
-2. **Install modern CLI tools**:
-   ```bash
-   brew install eza fzf zoxide bat fd ripgrep fnm git-flow xcdiff
-   ```
+### Private extras
 
-3. **Install zsh plugins**:
-   ```bash
-   # Autosuggestions
-   git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
+This repo is public, so nothing private goes in it. The scripts read these files from your home folder when they exist:
 
-   # Syntax highlighting
-   git clone https://github.com/zsh-users/zsh-syntax-highlighting ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
-   ```
+| File | What it's for |
+|---|---|
+| `~/.zshrc.local` | Shell settings and secrets for one Mac. `.zshrc` sources it. Start from `.zshrc.local.template` |
+| `~/.gitconfig.local` | Email and commit signing. `~/.gitconfig` includes it |
+| `~/.Brewfile.local` | Extra apps and tools. `setup.sh` installs it after the Brewfile |
+| `~/.repos.local` | Repos to clone, one `owner/name` per line, into `~/Documents/Workspace/<repo-name>` |
 
-4. **Install Nerd Fonts** (required for icons in `eza`):
-   ```bash
-   brew install --cask font-jetbrains-mono-nerd-font font-fira-code-nerd-font font-meslo-lg-nerd-font
-   ```
+You can create them by hand, or keep them in a private git repo that has an `install.sh` linking them into `~`. Pass its URL and `setup.sh` clones it next to this one and runs that script:
 
-5. **Run the install script**:
-   ```bash
-   ./install.sh
-   ```
+```bash
+DOTFILES_PRIVATE=git@github.com:<you>/<private-repo>.git ~/Documents/Workspace/dotfiles/setup.sh
+```
 
-   This also links any skill stored under `skills/` into `~/.codex/skills/`.
+Keep secrets (API tokens) and SSH keys out of git, even private repos. Copy tokens from your password manager into `~/.zshrc.local`.
 
-6. **Configure your terminal to use a Nerd Font**:
+### Git settings
 
-   **For Ghostty (Recommended):**
-   - Configuration is automatic! The install script links the config from `.config/ghostty/`
-   - Default font: JetBrainsMono Nerd Font at size 14
-   - To customize, edit `~/.config/ghostty/config`
-   - Restart Ghostty to apply changes
-   - Key features enabled: shell integration, Option-as-Alt, 50k scrollback
-
-   **For iTerm2:**
-   - Press `Cmd + ,` to open Preferences
-   - Go to Profiles → Text
-   - Click "Change Font" and select one of:
-     - **JetBrainsMono Nerd Font** (recommended)
-     - **FiraCode Nerd Font** (with ligatures)
-     - **MesloLGS NF**
-   - Choose size 13-14
-   - Optionally enable "Use ligatures" for FiraCode
-
-   **For macOS Terminal:**
-   - Terminal → Settings → Profiles
-   - Select your profile → Text tab
-   - Click "Change" next to Font
-   - Select a Nerd Font from the list
-
-   **For other terminals:** Look for font settings and select any Nerd Font.
-
-7. **Set up local secrets** (optional):
-   ```bash
-   cp .zshrc.local.template ~/.zshrc.local
-   # Edit ~/.zshrc.local with your API tokens and secrets
-   ```
-
-8. **Configure Git** (update `~/.gitconfig` with your details):
-   ```bash
-   git config --global user.name "Your Name"
-   git config --global user.email "your.email@example.com"
-   ```
-
-9. **Reload your shell**:
-   ```bash
-   source ~/.zshrc
-   ```
+`install.sh` links `.gitconfig` to `~/.config/git/config`, which git reads as global config. `~/.gitconfig` stays a plain file for this Mac only: `git config --global` and tools like `gh` write there, so they never change this repo. It includes `~/.gitconfig.local`.
 
 ## What's Included
 
@@ -194,7 +148,7 @@ chmod +x ~/.local/bin/devclean
 
 #### Keeping Work Details Out of This Repo
 
-This repo is public, and `~/.claude/settings.json` links to `.claude/settings.json` here, so anything Claude Code saves to your user settings shows up as a change in this repo. A pre-commit hook in `githooks/` (enabled by `./install.sh`) refuses commits where:
+This repo is public, and `~/.claude/settings.json` links to `.claude/settings.json` here, so anything Claude Code saves to your user settings shows up as a change in this repo. (Git settings don't have this problem: see [Git settings](#git-settings).) A pre-commit hook in `githooks/` (enabled by `./install.sh`) refuses commits where:
 
 - `.claude/settings.json` has an `autoMode` block. Auto mode's settings describe your work setup, and Claude Code reads them only from user settings, so they can't move to a project's own files either.
 - an added line contains a term you've blocked. Add terms to this clone's own git config, so the list stays private:
@@ -233,9 +187,9 @@ ZSH_THEME="powerlevel10k/powerlevel10k"
 
 Run `p10k configure` to set up your prompt.
 
-### Additional Software
+### Software
 
-Check out [software.md](software.md) for recommended applications and tools.
+[software.md](software.md) lists everything `setup.sh` installs. Edit the [Brewfile](Brewfile) to change that, and update `software.md` too: the tests fail while they differ.
 
 ## File Structure
 
@@ -253,25 +207,24 @@ Check out [software.md](software.md) for recommended applications and tools.
 ├── .zshrc                    # Main ZSH configuration
 ├── .zshrc.local.template     # Template for local secrets
 ├── .git-xcdiff               # Helper script used by git xpdiff aliases
-├── .gitconfig                # Git configuration
+├── .gitconfig                # Shared git settings, linked to ~/.config/git/config
 ├── .gitignore                # Files to ignore in repo
-├── install.sh                # Installation script
+├── Brewfile                  # Apps, CLI tools and fonts for every Mac
+├── setup.sh                  # Sets up a new Mac; runs install.sh
+├── install.sh                # Links the dotfiles into your home folder
 ├── README.md                 # This file
-└── software.md               # Recommended software list
+└── software.md               # What the Brewfile installs
 ```
 
 ## Customization
 
 ### Local Configuration
 
-Create `~/.zshrc.local` for machine-specific settings that shouldn't be committed:
+Put settings for one Mac, and secrets, in `~/.zshrc.local` (see [Private extras](#private-extras)):
 
 ```bash
 # API tokens
 export GITHUB_TOKEN=your_token_here
-
-# Local paths
-export CUSTOM_PATH=/path/to/something
 
 # Machine-specific aliases
 alias work="cd ~/Work/projects"
@@ -298,7 +251,7 @@ To update your dotfiles:
 ```bash
 cd ~/Documents/Workspace/dotfiles
 git pull origin main
-source ~/.zshrc
+./setup.sh
 ```
 
 ## Security Note
@@ -339,6 +292,18 @@ Check they're installed:
 ```bash
 brew list | grep -E "eza|fzf|zoxide|bat|fd|ripgrep|xcdiff"
 ```
+
+### `brew bundle` says "there is already an App"?
+
+The app was installed outside Homebrew, for example by hand on a Mac set up before this Brewfile. Let Homebrew take it over once, then it updates it like the rest:
+
+```bash
+brew install --cask --adopt <cask>   # e.g. 1password; if the versions differ, use --force instead
+```
+
+### `gh` says "token invalid" over SSH?
+
+When you're logged in over SSH (for example, to a Mac mini), macOS keeps the login keychain locked, so `gh` can't read its token. Git over SSH still works. Run `gh` commands from a session on the Mac itself, or unlock the keychain with `security unlock-keychain`.
 
 ### Symlinks not working?
 
