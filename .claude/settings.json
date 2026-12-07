@@ -147,5 +147,6 @@
   },
   "tui": "fullscreen",
   "editorMode": "vim",
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "theme": "auto"
 }
