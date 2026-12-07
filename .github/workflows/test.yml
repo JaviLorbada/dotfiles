@@ -12,9 +12,12 @@ jobs:
   # ==========================================================================
   syntax:
     name: Syntax Check
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Zsh
+        run: sudo apt-get install -y zsh
 
       - name: Check Zsh syntax
         run: |
@@ -62,7 +65,7 @@ jobs:
   # ==========================================================================
   install-test:
     name: Install Script Validation
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
