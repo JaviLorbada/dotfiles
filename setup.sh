@@ -74,7 +74,9 @@ fi
 # ----------------------------------------------------------------------------
 step "Apps and tools (brew bundle)"
 # ----------------------------------------------------------------------------
-if ! brew bundle --file="$DOTFILES_DIR/Brewfile"; then
+# brew bundle uses the first npm on PATH for npm entries. Put Homebrew's first so
+# they go to its node, not fnm's, which would flag them missing on every run.
+if ! PATH="$(brew --prefix)/bin:$PATH" brew bundle --file="$DOTFILES_DIR/Brewfile"; then
   problem "brew bundle: some items failed (see above). Run ./setup.sh again later."
 fi
 
