@@ -37,7 +37,7 @@ jobs:
       - name: Run ShellCheck
         run: |
           echo "Running ShellCheck..."
-          shellcheck install.sh bin/devclean githooks/pre-commit
+          shellcheck install.sh setup.sh bin/devclean githooks/pre-commit
           echo "ShellCheck passed"
 
   # ==========================================================================
@@ -71,6 +71,8 @@ jobs:
           # Check that install.sh is syntactically correct
           bash -n install.sh
 
+          bash -n setup.sh
+
           # Verify expected variables are defined
           grep -q "LINKED_FILES" install.sh
 
@@ -93,4 +95,5 @@ jobs:
           # These should parse correctly even on Linux
           zsh -n .zshrc
           bash -n install.sh
+          bash -n setup.sh
           echo "Linux compatibility check passed"
