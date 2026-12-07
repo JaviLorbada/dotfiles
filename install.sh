@@ -1,38 +1,24 @@
 #!/bin/bash
-# Dotfiles installation script
+# Dotfiles installation script: links these dotfiles into your home folder.
+# Safe to run again. ./setup.sh runs it for you on a new Mac.
 
-DOTFILES_DIR="$(pwd)"
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-IGNORED_FILES=(. .. .git .gitignore .github .claude test Makefile .shellcheckrc)
+# Dotfiles linked into your home folder. Add new ones here.
+LINKED_FILES=(.zshrc .gitconfig .gitignore_global .gitattributes)
 
-# Check if a value exists in an array
-contains_element() {
-    local element="$1"
-    shift
-    for item in "$@"; do
-        [[ "$item" == "$element" ]] && return 0
-    done
-    return 1
-}
-
-# Create symlinks for dotfiles
-for file in .*; do
-    if contains_element "$file" "${IGNORED_FILES[@]}"; then
-        echo "Skipping: $file"
-    else
-        link_from="$(pwd)/$file"
-        link_to="$HOME/$file"
-        ln -sf "$link_from" "$link_to"
-        echo "Linked: $file"
-    fi
+for file in "${LINKED_FILES[@]}"; do
+    link_from="$DOTFILES_DIR/$file"
+    link_to="$HOME/$file"
+    ln -sf "$link_from" "$link_to"
+    echo "Linked: $file"
 done
 
-source ~/.bash_profile
+LOCAL_BIN_DIR="$HOME/.local/bin"
 
 # ============================================================================
 # Xcode project diff helper
 # ============================================================================
-LOCAL_BIN_DIR="$HOME/.local/bin"
 GIT_XCDIFF_SOURCE="$DOTFILES_DIR/.git-xcdiff"
 GIT_XCDIFF_TARGET="$LOCAL_BIN_DIR/git-xcdiff"
 
@@ -71,7 +57,7 @@ fi
 # Ghostty Configuration
 # ============================================================================
 GHOSTTY_CONFIG_DIR="$HOME/.config/ghostty"
-GHOSTTY_SOURCE_DIR="$(pwd)/.config/ghostty"
+GHOSTTY_SOURCE_DIR="$DOTFILES_DIR/.config/ghostty"
 
 if [ -d "$GHOSTTY_SOURCE_DIR" ]; then
     echo "Setting up Ghostty configuration..."
@@ -93,7 +79,7 @@ fi
 # Claude Code Configuration
 # ============================================================================
 CLAUDE_CONFIG_DIR="$HOME/.claude"
-CLAUDE_SOURCE_DIR="$(pwd)/.claude"
+CLAUDE_SOURCE_DIR="$DOTFILES_DIR/.claude"
 
 if [ -d "$CLAUDE_SOURCE_DIR" ]; then
     echo "Setting up Claude Code configuration..."

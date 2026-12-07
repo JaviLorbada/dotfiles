@@ -72,7 +72,7 @@ jobs:
           bash -n install.sh
 
           # Verify expected variables are defined
-          grep -q "IGNORED_FILES" install.sh
+          grep -q "LINKED_FILES" install.sh
 
           echo "Install script validation passed"
 

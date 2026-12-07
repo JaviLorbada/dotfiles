@@ -25,19 +25,16 @@ teardown() {
   [ "$status" -eq 0 ]
 }
 
-@test "install.sh defines IGNORED_FILES array" {
-  run grep -E "^IGNORED_FILES=" "${DOTFILES_DIR}/install.sh"
+@test "install.sh defines LINKED_FILES array" {
+  run grep -E "^LINKED_FILES=" "${DOTFILES_DIR}/install.sh"
   [ "$status" -eq 0 ]
 }
 
-@test "install.sh ignores .git directory" {
-  run grep "IGNORED_FILES" "${DOTFILES_DIR}/install.sh"
-  [[ "$output" == *".git"* ]]
-}
-
-@test "install.sh ignores .gitignore file" {
-  run grep "IGNORED_FILES" "${DOTFILES_DIR}/install.sh"
-  [[ "$output" == *".gitignore"* ]]
+@test "install.sh never links .git, .DS_Store or .config into home" {
+  run grep -E "^LINKED_FILES=" "${DOTFILES_DIR}/install.sh"
+  [[ "$output" != *".git "* ]]
+  [[ "$output" != *".DS_Store"* ]]
+  [[ "$output" != *".config"* ]]
 }
 
 # =============================================================================
@@ -54,9 +51,9 @@ teardown() {
   [ "$status" -eq 0 ]
 }
 
-@test "install.sh defines contains_element helper function" {
-  run grep "contains_element()" "${DOTFILES_DIR}/install.sh"
-  [ "$status" -eq 0 ]
+@test "install.sh works from any folder" {
+  run grep -F '$(pwd)' "${DOTFILES_DIR}/install.sh"
+  [ "$status" -ne 0 ]
 }
 
 # =============================================================================
