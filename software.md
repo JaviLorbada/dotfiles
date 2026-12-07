@@ -1,121 +1,82 @@
 # Software
 
-Recommended applications and tools for macOS development setup.
+Everything `./setup.sh` installs on a Mac, from the [Brewfile](Brewfile). Every Mac gets the same list.
+When you add or remove something in the Brewfile, update this page too: `make bats` fails while they differ.
 
-## Productivity
+## Installed by setup.sh
 
-* **Alfred**: <https://www.alfredapp.com/>
-* **1Password**: <https://1password.com/downloads/mac/>
-* **Fantastical**: <https://flexibits.com/fantastical>
-* **iA Writer**: <https://ia.net/writer>
+### Apps
 
-## Browsers
+* **1Password** (`1password`): <https://1password.com/>
+* **Alfred** (`alfred`): <https://www.alfredapp.com/> (launcher; the free version is enough)
+* **ChatGPT** (`chatgpt`): <https://openai.com/chatgpt/mac/>
+* **Claude** (`claude`): <https://claude.ai/download>
+* **CleanShot X** (`cleanshot`): <https://cleanshot.com/> (screenshots and recordings)
+* **Codex** (`codex`): <https://openai.com/codex/>
+* **CodexBar** (`codexbar`): <https://github.com/steipete/CodexBar> (AI usage limits in the menu bar)
+* **DaisyDisk** (`daisydisk`): <https://daisydiskapp.com/> (disk space analyzer)
+* **Dropbox** (`dropbox`): <https://www.dropbox.com/>
+* **Ghostty** (`ghostty`): <https://ghostty.org/> (terminal; its config is in `.config/ghostty/`)
+* **iStat Menus** (`istat-menus`): <https://bjango.com/mac/istatmenus/>
+* **Proxyman** (`proxyman`): <https://proxyman.io/> (HTTP debugging proxy)
+* **SF Symbols** (`sf-symbols`): <https://developer.apple.com/sf-symbols/>
+* **Sublime Text** (`sublime-text`): <https://www.sublimetext.com/>
+* **Tailscale** (`tailscale-app`): <https://tailscale.com/> (skipped on a Mac that runs Tailscale as a Homebrew background service)
 
-* **Arc**: <https://arc.net/>
-* **Google Chrome**: <https://www.google.com/chrome/>
-* **DuckDuckGo**: <https://duckduckgo.com/app>
+### App Store
 
-## Communication
+* **Craft** (`Craft`): <https://www.craft.do/>
+* **RocketSim** (`RocketSim`): <https://www.rocketsim.app/> (iOS Simulator tools)
+* **The Unarchiver** (`The Unarchiver`): <https://theunarchiver.com/>
+* **mas** (`mas`): <https://github.com/mas-cli/mas> (installs the App Store apps above)
 
-* **Slack**: <https://slack.com/downloads/mac>
-* **WhatsApp**: <https://www.whatsapp.com/download>
-* **Telegram**: <https://telegram.org/apps>
-* **Zoom**: <https://zoom.us/download>
+### Fonts
 
-## Development
+* **JetBrains Mono Nerd Font** (`font-jetbrains-mono-nerd-font`): Ghostty's font
+* **Fira Code Nerd Font** (`font-fira-code-nerd-font`)
+* **Meslo LG Nerd Font** (`font-meslo-lg-nerd-font`)
 
-### Terminals & Editors
+### Shell
 
-* **Ghostty**: <https://ghostty.org/> (Recommended terminal)
-* **iTerm2**: <https://iterm2.com/> (Alternative terminal)
-* **Cursor**: <https://cursor.sh/> (AI-powered code editor)
-* **Sublime Text**: <https://www.sublimetext.com/>
-* **Xcode**: <https://developer.apple.com/xcode/>
-* **JetBrains Toolbox**: <https://www.jetbrains.com/toolbox-app/>
+* **bat** (`bat`): `cat` with syntax highlighting
+* **eza** (`eza`): modern `ls` with git status and icons
+* **fd** (`fd`): faster, friendlier `find`
+* **fzf** (`fzf`): fuzzy finder for history and files
+* **ripgrep** (`ripgrep`): faster `grep`
+* **zoxide** (`zoxide`): jump to frequent folders with `z`
+* **fnm** (`fnm`): Node.js version manager
+* **coreutils** (`coreutils`): GNU file, shell and text tools
+* **ShellCheck** (`shellcheck`): lints shell scripts
+* **Mole** (`mole`): <https://github.com/tw93/Mole> (Mac cleanup)
 
-### CLI Tools (via Homebrew)
+### Git
 
-```bash
-brew install eza fzf zoxide bat fd ripgrep fnm xcdiff
-```
+* **GitHub CLI** (`gh`): <https://cli.github.com/>
+* **Git LFS** (`git-lfs`): large file storage
+* **git-filter-repo** (`git-filter-repo`): rewrites git history
+* **pre-commit** (`pre-commit`): <https://pre-commit.com/> (git hooks framework)
+* **xcdiff** (`xcdiff`): <https://github.com/bloomberg/xcdiff> (semantic diff for `.xcodeproj`)
 
-* **eza**: Modern `ls` replacement with git integration and icons
-* **bat**: Better `cat` with syntax highlighting
-* **fd**: Faster, user-friendly `find` alternative
-* **ripgrep (rg)**: Faster grep alternative
-* **fzf**: Fuzzy finder for command history and files
-* **zoxide**: Smart directory navigation
-* **fnm**: Fast Node.js version manager
-* **xcdiff**: Semantic diff tool for `.xcodeproj` files
+### iOS
 
-### Package Managers & Containers
+* **Mint** (`mint`): <https://github.com/yonaskolb/Mint> (runs Swift command-line packages)
+* **rbenv** (`rbenv`): Ruby version manager (for Bundler and fastlane)
+* **SwiftFormat** (`swiftformat`): <https://github.com/nicklockwood/SwiftFormat>
+* **xcbeautify** (`xcbeautify`): <https://github.com/cpisciotta/xcbeautify> (readable `xcodebuild` output)
+* **xcode-build-server** (`xcode-build-server`): Xcode projects in sourcekit-lsp editors
+* **Lokalise CLI** (`lokalise/cli-2/lokalise2`): <https://lokalise.com/> (localization)
+* **xcodes** (`xcodes`): <https://github.com/XcodesOrg/xcodes> (installs Xcode and simulator runtimes)
+* **SwiftLint** (`swiftlint`): <https://github.com/realm/SwiftLint> (needs Xcode, so it installs on the run after Xcode)
 
-* **Homebrew**: <https://brew.sh/>
-* **Docker**: <https://www.docker.com/products/docker-desktop/>
-* **pre-commit**: <https://pre-commit.com/> (Git hooks framework)
+### Other development tools
 
-### Git Clients
+* **OpenJDK 17** (`openjdk@17`): JDK for Kotlin Multiplatform builds
+* **Node.js** (`node`): <https://nodejs.org/>
+* **XcodeBuildMCP** (`xcodebuildmcp`): <https://github.com/cameroncooke/XcodeBuildMCP> (lets AI agents build and run Xcode projects)
 
-* **GitHub Desktop**: <https://desktop.github.com/>
-* **GitUp**: <https://gitup.co/>
-* **gh**: <https://cli.github.com/> (GitHub CLI)
+## Installed separately
 
-### Network & Debugging
-
-* **Proxyman**: <https://proxyman.io/> (HTTP debugging proxy)
-
-### iOS Development
-
-* **RocketSim**: <https://www.rocketsim.app/> (iOS Simulator tools)
-* **InjectionIII**: <https://github.com/johnno1962/InjectionIII> (Hot reload for iOS)
-* **SF Symbols**: <https://developer.apple.com/sf-symbols/> (Apple icon library)
-* **fastlane**: <https://fastlane.tools/>
-* **xcpretty**: <https://github.com/supermarin/xcpretty>
-* **mint**: <https://github.com/yonaskolb/Mint> (Swift package manager)
-* **periphery**: <https://github.com/peripheryapp/periphery> (Dead code detection)
-* **xcbeautify**: <https://github.com/cpisciotta/xcbeautify> (Pretty Xcode output)
-* **lokalise2**: <https://lokalise.com/> (Localization management)
-* **xcdiff**: <https://github.com/bloomberg/xcdiff> (Xcode project semantic diff)
-
-## System Utilities
-
-* **Bartender**: <https://www.macbartender.com/>
-* **Rectangle**: <https://rectangleapp.com/> (Window management)
-* **iStat Menus**: <https://bjango.com/mac/istatmenus/>
-* **DaisyDisk**: <https://daisydiskapp.com/> (Disk space analyzer)
-* **Tailscale**: <https://tailscale.com/> (VPN)
-* **The Unarchiver**: <https://theunarchiver.com/> (Archive extraction)
-* **Mole**: <https://github.com/tw93/Mole> (App cleanup utility)
-
-## Cloud Storage
-
-* **Dropbox**: <https://www.dropbox.com/downloading>
-
-## Media
-
-* **Spotify**: <https://www.spotify.com/download/mac/>
-* **VLC**: <https://www.videolan.org/vlc/>
-
-## Photography & Video
-
-* **Adobe Creative Cloud**: <https://creativecloud.adobe.com/>
-* **DaVinci Resolve**: <https://www.blackmagicdesign.com/products/davinciresolve>
-* **Topaz Photo AI**: <https://www.topazlabs.com/topaz-photo-ai>
-* **Photo Mechanic**: <https://home.camerabits.com/>
-* **LRTimelapse**: <https://lrtimelapse.com/>
-* **Backblaze**: <https://www.backblaze.com/> (Cloud backup)
-
-## Design & Graphics
-
-* **GIF Brewery 3**: <https://gfycat.com/gifbrewery>
-* **Sip**: <https://sipapp.io/> (Color picker)
-
-## AI Tools
-
-* **ChatGPT**: <https://openai.com/chatgpt/mac/>
-* **Claude Code**: <https://docs.anthropic.com/en/docs/claude-code> (AI coding assistant CLI)
-* **Codex CLI**: <https://github.com/openai/codex> (OpenAI Codex CLI)
-
-## Other Utilities
-
-* **Table Tool**: <https://apps.apple.com/app/table-tool/id1122008420> (CSV viewer)
+* **Xcode**: with `xcodes install --latest`, plus one simulator runtime (`xcodes runtimes install "iOS <version>"`)
+* **Claude Code CLI**: `setup.sh` runs the official installer, which keeps it updated
+* **oh-my-zsh** and its plugins: `setup.sh` installs them
+* **T3 Code** and **DevSweep**: copy them from another Mac
