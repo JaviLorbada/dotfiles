@@ -32,5 +32,3 @@ enable=avoid-nullary-conditions
 enable=check-unassigned-uppercase
 enable=quote-safe-variables
 
-# Severity: error, warning, info, style
-severity=warning
