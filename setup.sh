@@ -52,8 +52,12 @@ step "App Store"
 # ----------------------------------------------------------------------------
 # mas can't sign in for you, so ask once while any App Store app is missing.
 mas_missing=0
+installed_mas=""
+if command -v mas >/dev/null 2>&1; then
+  installed_mas="$(mas list 2>/dev/null || true)"
+fi
 while IFS= read -r app_id; do
-  if ! command -v mas >/dev/null 2>&1 || ! mas list 2>/dev/null | grep -qE "^[[:space:]]*${app_id}[[:space:]]"; then
+  if ! grep -qE "^[[:space:]]*${app_id}[[:space:]]" <<< "$installed_mas"; then
     mas_missing=1
   fi
 done < <(grep -oE '^mas .*id: *[0-9]+' "$DOTFILES_DIR/Brewfile" | grep -oE '[0-9]+$')
@@ -106,7 +110,7 @@ fi
 step "Dotfiles (install.sh)"
 # ----------------------------------------------------------------------------
 bash "$DOTFILES_DIR/install.sh"
-git lfs install >/dev/null && note "Git LFS ready"
+git lfs install --skip-repo >/dev/null && note "Git LFS ready"
 
 # ----------------------------------------------------------------------------
 step "GitHub login"
