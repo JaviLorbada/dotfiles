@@ -1,13 +1,14 @@
+# Shared git settings for every Mac. install.sh links this file to
+# ~/.config/git/config. Settings for one Mac go in ~/.gitconfig, and private
+# ones (email, commit signing) in ~/.gitconfig.local, which ~/.gitconfig includes.
 [user]
     name = JaviLorbada
-    email = javi@javilorbada.com
 [github]
     user = JaviLorbada
     username = JaviLorbada
 [core] # Use custom `.gitignore` and `.gitattributes`
-    excludesfile =  ~/.gitignore_global 
-    excludesfile = ~/.gitignore
-	attributesfile = /Users/javilorbada/.gitattributes
+    excludesfile = ~/.gitignore_global
+    attributesfile = ~/.gitattributes
     autocrlf = false
     safecrlf = false
     quotepath = false

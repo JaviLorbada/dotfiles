@@ -5,7 +5,7 @@
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Dotfiles linked into your home folder. Add new ones here.
-LINKED_FILES=(.zshrc .gitconfig .gitignore_global .gitattributes)
+LINKED_FILES=(.zshrc .gitignore_global .gitattributes)
 
 for file in "${LINKED_FILES[@]}"; do
     link_from="$DOTFILES_DIR/$file"
@@ -13,6 +13,35 @@ for file in "${LINKED_FILES[@]}"; do
     ln -sf "$link_from" "$link_to"
     echo "Linked: $file"
 done
+
+# ============================================================================
+# Git configuration
+# ============================================================================
+# The shared settings in .gitconfig are linked to ~/.config/git/config, which git
+# reads as global config. ~/.gitconfig stays a plain file for this Mac only:
+# `git config --global` and tools like gh write there, not into this repo.
+# It includes ~/.gitconfig.local (email, commit signing) when that file exists.
+GIT_XDG_CONFIG="$HOME/.config/git/config"
+GIT_HOME_CONFIG="$HOME/.gitconfig"
+
+echo "Setting up git configuration..."
+mkdir -p "$HOME/.config/git"
+ln -sf "$DOTFILES_DIR/.gitconfig" "$GIT_XDG_CONFIG"
+echo "Linked: .gitconfig -> $GIT_XDG_CONFIG"
+
+# Older installs linked ~/.gitconfig to this repo; replace that link with a real file.
+if [ -L "$GIT_HOME_CONFIG" ]; then
+    rm "$GIT_HOME_CONFIG"
+fi
+if [ ! -e "$GIT_HOME_CONFIG" ]; then
+    printf '# Git settings for this Mac only. Shared settings: %s\n' "$GIT_XDG_CONFIG" > "$GIT_HOME_CONFIG"
+    echo "Created $GIT_HOME_CONFIG"
+fi
+# shellcheck disable=SC2088  # git expands the ~ itself
+if ! git config --file "$GIT_HOME_CONFIG" --get-all include.path | grep -qxF '~/.gitconfig.local'; then
+    git config --file "$GIT_HOME_CONFIG" --add include.path '~/.gitconfig.local'
+    echo "$GIT_HOME_CONFIG now includes ~/.gitconfig.local"
+fi
 
 LOCAL_BIN_DIR="$HOME/.local/bin"
 
