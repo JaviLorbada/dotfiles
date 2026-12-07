@@ -34,9 +34,6 @@ brew "xcodes"
 # SwiftLint needs the full Xcode. Install Xcode with xcodes, then run ./setup.sh again.
 brew "swiftlint" if Dir.glob("/Applications/Xcode*.app").any?
 
-# Kotlin Multiplatform needs a JDK
-brew "openjdk@17"
-
 # Node
 brew "node"
 npm "xcodebuildmcp"

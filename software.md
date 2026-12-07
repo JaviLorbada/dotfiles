@@ -70,7 +70,6 @@ When you add or remove something in the Brewfile, update this page too: `make ba
 
 ### Other development tools
 
-* **OpenJDK 17** (`openjdk@17`): JDK for Kotlin Multiplatform builds
 * **Node.js** (`node`): <https://nodejs.org/>
 * **XcodeBuildMCP** (`xcodebuildmcp`): <https://github.com/cameroncooke/XcodeBuildMCP> (lets AI agents build and run Xcode projects)
 
