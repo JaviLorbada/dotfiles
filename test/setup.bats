@@ -82,8 +82,7 @@ run_install() {
 
 @test "git reads the shared .gitconfig through ~/.config/git/config" {
   run_install
-  run env HOME="$TEST_TEMP_DIR" XDG_CONFIG_HOME="$TEST_TEMP_DIR/.config" git config --global --includes --get user.name
-  [ "$status" -eq 0 ]
+  # Not `git config --global`: once ~/.gitconfig exists, that reads only ~/.gitconfig.
   run env HOME="$TEST_TEMP_DIR" XDG_CONFIG_HOME="$TEST_TEMP_DIR/.config" git config --get user.name
   [ "$output" = "JaviLorbada" ]
 }
