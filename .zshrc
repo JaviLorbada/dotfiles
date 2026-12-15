@@ -90,6 +90,9 @@ alias sudo='sudo ' # Enable aliases to be sudo'ed
 alias rl="source ~/.zshrc"  # Reload zsh config
 alias rmdd="rm -rf ~/Library/Developer/Xcode/DerivedData/"
 
+# Claude Code on the work account (plain `claude` stays personal)
+alias claude-work='CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude --settings "$HOME/.claude/settings.work.json"'
+
 # Modern tool replacements
 command -v bat &> /dev/null && alias cat="bat --style=plain --paging=never"
 command -v fd &> /dev/null && alias find="fd"
