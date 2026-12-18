@@ -78,4 +78,4 @@ When you add or remove something in the Brewfile, update this page too: `make ba
 * **Xcode**: with `xcodes install --latest`, plus one simulator runtime (`xcodes runtimes install "iOS <version>"`)
 * **Claude Code CLI**: `setup.sh` runs the official installer, which keeps it updated
 * **oh-my-zsh** and its plugins: `setup.sh` installs them
-* **T3 Code** and **DevSweep**: copy them from another Mac
+* **T3 Code** and **Pengki**: copy them from another Mac
