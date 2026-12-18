@@ -92,6 +92,8 @@ alias rmdd="rm -rf ~/Library/Developer/Xcode/DerivedData/"
 
 # Claude Code on the work account (plain `claude` stays personal)
 alias claude-work='CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude --settings "$HOME/.claude/settings.work.json"'
+# Codex on the work account (plain `codex` stays personal); shares ~/.codex through T3's shadow home links
+alias codex-work='CODEX_HOME="$HOME/.codex-work" codex'
 
 # Modern tool replacements
 command -v bat &> /dev/null && alias cat="bat --style=plain --paging=never"
