@@ -123,8 +123,9 @@ fi
 # agent-skills-link links a folder of skills for Codex and Claude Code.
 # codex-config-sync merges shared Codex settings into ~/.codex/config.toml.
 # skills-update refreshes skills that come from another repo (skills/sources.tsv).
+# claude-memory-sync shares Claude Code project memory through a git repo.
 # Both are linked into ~/.local/bin so the private extras can use them too.
-for tool in agent-skills-link codex-config-sync skills-update; do
+for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync; do
     mkdir -p "$LOCAL_BIN_DIR"
     chmod +x "$DOTFILES_DIR/bin/$tool"
     ln -sf "$DOTFILES_DIR/bin/$tool" "$LOCAL_BIN_DIR/$tool"

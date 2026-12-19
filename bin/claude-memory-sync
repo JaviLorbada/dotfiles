@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Shares Claude Code's project memory between Macs through a git repo.
+#
+# Claude Code keeps each project's memory in ~/.claude/projects/<project>/memory.
+# For projects under ~/Documents/Workspace, this moves that folder's files into
+# the repo (projects/<project>/) and leaves a symlink in its place. Files the
+# repo already has are kept; when both have a different version of the same
+# file, MEMORY.md gets the missing lines added and any other file is saved
+# beside it as <name>.from-<this Mac>.md. The original folder is moved to
+# ~/.local/share/claude-memory-backup/ the first time. Projects in the repo
+# get a memory link here too, so a project's memory is ready on every Mac.
+# A second account in ~/.claude-work gets links for the projects it already has.
+#
+# Then it commits, merges the remote and pushes. MEMORY.md merges with git's
+# union driver (see the repo's .gitattributes); other conflicts stop the sync
+# and are left for you to resolve in the repo.
+#
+# Usage: claude-memory-sync [--no-git]
+# CLAUDE_MEMORY_REPO overrides the repo folder (default ~/.local/share/claude-memory,
+# outside ~/Documents so a launchd job can reach it).
+set -euo pipefail
+
+repo="${CLAUDE_MEMORY_REPO:-$HOME/.local/share/claude-memory}"
+prefix="$(printf '%s' "$HOME/Documents/Workspace/" | tr '/' '-')"
+host="$(scutil --get LocalHostName 2>/dev/null || hostname -s)"
+backup="$HOME/.local/share/claude-memory-backup/$(date +%Y%m%d%H%M%S)"
+
+[ -d "$repo/.git" ] || { echo "claude-memory-sync: no git repo at $repo" >&2; exit 1; }
+mkdir -p "$repo/projects"
+
+merge_into() { # merge_into <from-dir> <to-dir>
+  local from="$1" to="$2" f name
+  mkdir -p "$to"
+  for f in "$from"/* "$from"/.[!.]*; do
+    [ -e "$f" ] || continue
+    name="$(basename "$f")"
+    [ "$name" = .DS_Store ] && continue
+    if [ -d "$f" ]; then
+      rsync -a --ignore-existing --exclude .DS_Store "$f/" "$to/$name/"
+    elif [ ! -e "$to/$name" ]; then
+      cp -p "$f" "$to/$name"
+    elif ! cmp -s "$f" "$to/$name"; then
+      if [ "$name" = MEMORY.md ]; then
+        grep -vxF -f "$to/$name" "$f" >> "$to/$name" || true
+      else
+        cp -p "$f" "$to/${name%.md}.from-$host.md"
+        echo "Kept both versions of $(basename "$to")/$name"
+      fi
+    fi
+  done
+}
+
+link_memory() { # link_memory <config-dir> <project-key>
+  local mem="$1/projects/$2/memory" target="$repo/projects/$2"
+  if [ -L "$mem" ]; then
+    [ -e "$mem" ] && return 0
+    rm "$mem"    # dangling, e.g. after the repo moved
+  fi
+  if [ -d "$mem" ]; then
+    merge_into "$mem" "$target"
+    mkdir -p "$backup/$(basename "$1")"
+    mv "$mem" "$backup/$(basename "$1")/$2"
+    echo "Moved $mem into the memory repo"
+  fi
+  mkdir -p "$target" "$1/projects/$2"
+  ln -s "$target" "$mem"
+}
+
+keys() { # Workspace projects with memory on this Mac, plus those in the repo
+  {
+    for d in "$HOME/.claude/projects/$prefix"*/ "$HOME/.claude-work/projects/$prefix"*/; do
+      [ -e "${d}memory" ] && basename "$d"
+    done
+    for d in "$repo/projects/"*/; do [ -d "$d" ] && basename "$d"; done
+  } | sort -u
+}
+
+for key in $(keys); do
+  link_memory "$HOME/.claude" "$key"
+  if [ -d "$HOME/.claude-work/projects/$key" ]; then
+    link_memory "$HOME/.claude-work" "$key"
+  fi
+done
+
+[ "${1:-}" = "--no-git" ] && exit 0
+
+cd "$repo"
+git add -A
+git diff --cached --quiet || git commit -q -m "Memory from $host"
+git remote get-url origin >/dev/null 2>&1 || exit 0
+git fetch -q origin
+if git rev-parse -q --verify origin/main >/dev/null; then
+  if ! git merge -q --no-edit origin/main; then
+    git merge --abort || true
+    echo "claude-memory-sync: merge conflict with the remote; resolve it in $repo" >&2
+    exit 1
+  fi
+fi
+git push -q -u origin HEAD:main

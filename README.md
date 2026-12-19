@@ -201,6 +201,7 @@ Run `p10k configure` to set up your prompt.
 ├── bin/
 │   ├── devclean              # Developer cache cleanup, linked into ~/.local/bin
 │   ├── agent-skills-link     # Links a folder of skills for Codex and Claude Code
+│   ├── claude-memory-sync    # Shares Claude Code project memory through a git repo
 │   ├── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
 │   └── skills-update         # Refreshes skills listed in skills/sources.tsv from upstream
 ├── githooks/
@@ -250,6 +251,10 @@ A skill folder with a `.codex-only` file in it is linked for Codex only. A real 
 ### Updating third-party skills
 
 Skills copied from other repos are listed in `skills/sources.tsv` (name, repo, folder). `skills-update` replaces each one with the upstream folder's current contents, keeps the upstream `LICENSE` beside it, and writes the source commit to `.upstream`. Review the changes with `git diff`, commit, then `git pull` on other Macs. To add one, add a line to `skills/sources.tsv` and run `skills-update`.
+
+### Sharing Claude Code memory
+
+`claude-memory-sync` moves the memory of projects under `~/Documents/Workspace` into a git repo (`~/.local/share/claude-memory` by default, or `CLAUDE_MEMORY_REPO`), links it back, then commits, merges and pushes. Run it on a schedule (the private extras use launchd) and every Mac shares the same project memory. macOS doesn't let launchd jobs read `~/Documents`, which is why the repo lives elsewhere and a scheduled job should run a copy of the script from outside it.
 
 ### Sharing Codex settings
 
