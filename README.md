@@ -11,7 +11,7 @@ Modern terminal dotfiles with zsh configuration, modern CLI tools, and sensible 
 - **Git Integration**: Comprehensive git aliases and enhanced status display
 - **macOS Optimized**: Finder shortcuts and system utilities
 - **Secure**: Local secrets management with .zshrc.local
-- **Codex Skills**: Repo-managed Codex skills installed into `~/.codex/skills`
+- **Agent skills**: Repo-managed skills linked for Codex (`~/.agents/skills`) and Claude Code (`~/.claude/skills`)
 
 ## Quick Start
 
@@ -199,11 +199,13 @@ Run `p10k configure` to set up your prompt.
 │   └── ghostty/
 │       └── config            # Ghostty terminal configuration
 ├── bin/
-│   └── devclean              # Developer cache cleanup, linked into ~/.local/bin
+│   ├── devclean              # Developer cache cleanup, linked into ~/.local/bin
+│   ├── agent-skills-link     # Links a folder of skills for Codex and Claude Code
+│   └── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
 ├── githooks/
 │   └── pre-commit            # Keeps work details out of commits
 ├── skills/
-│   └── <skill-name>/         # Codex skills linked into ~/.codex/skills
+│   └── <skill-name>/         # Skills for Codex and Claude Code
 ├── .zshrc                    # Main ZSH configuration
 ├── .zshrc.local.template     # Template for local secrets
 ├── .git-xcdiff               # Helper script used by git xpdiff aliases
@@ -234,15 +236,18 @@ alias work="cd ~/Work/projects"
 
 Edit `~/.zshrc` or add them to `~/.zshrc.local` for local-only aliases.
 
-### Adding Codex Skills
+### Adding skills
 
-Add a skill under `skills/<skill-name>/` and rerun `./install.sh`.
+Add a skill under `skills/<skill-name>/` and rerun `./install.sh`. `bin/agent-skills-link` links each skill into:
 
-The installer will:
+- `~/.agents/skills`, which Codex reads for every Codex account on the Mac
+- `~/.claude/skills` for Claude Code, and `~/.claude-work/skills` if a second Claude Code account uses that folder
 
-- create `~/.codex/skills` if needed
-- symlink each repo-managed skill into `~/.codex/skills/<skill-name>`
-- back up an existing non-symlink skill directory before replacing it
+A skill folder with a `.codex-only` file in it is linked for Codex only. A real folder already in one of those places is moved to `~/.local/share/agent-skills-backup/` first, and a same-named skill in `~/.codex/skills` is moved out so Codex doesn't list it twice. The private extras can link their own skills the same way.
+
+### Sharing Codex settings
+
+`bin/codex-config-sync <shared.toml>` merges a file of shared Codex settings into `~/.codex/config.toml`. Each top-level key and each whole `[table]` in the shared file replaces the local one. Everything else, like what the Codex app manages, stays as each Mac has it. Use `--dry-run` to see the changes first.
 
 ## Updating
 

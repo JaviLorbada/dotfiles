@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Merge shared Codex settings into this Mac's ~/.codex/config.toml.
+
+The shared file lists only the settings you want on every Mac. Each top-level
+key in it replaces the same key in the local config, and each [table] in it
+replaces the local table with the same name, or is added. Everything else in
+the local config, such as what the Codex app manages itself, is left alone.
+
+The result must parse as TOML, or nothing is written. The previous config is
+kept as config.toml.before-sync. The file is rewritten in place, so a symlink
+to it (like a second Codex home's config.toml) keeps working.
+
+Usage: codex-config-sync [--dry-run] <shared.toml> [config.toml]
+"""
+import difflib
+import os
+import re
+import shutil
+import sys
+import tomllib
+
+HEADER = re.compile(r"^\s*\[\s*([^\[\]]+?)\s*\]\s*(#.*)?$")
+KEY = re.compile(r'^\s*("[^"]+"|[A-Za-z0-9_\-]+)\s*=')
+
+
+def split(text):
+    """Split TOML text into top-level lines and (table name, lines) blocks."""
+    top, tables, current = [], [], None
+    for line in text.splitlines(keepends=True):
+        match = HEADER.match(line)
+        if match:
+            current = (match.group(1), [line])
+            tables.append(current)
+        elif current is None:
+            top.append(line)
+        else:
+            current[1].append(line)
+    return top, tables
+
+
+def key_of(line):
+    match = KEY.match(line)
+    return match.group(1) if match else None
+
+
+def block(lines):
+    """Table lines without trailing blank lines, followed by one blank line."""
+    lines = [l if l.endswith("\n") else l + "\n" for l in lines]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return lines + ["\n"]
+
+
+def merge(shared_text, local_text):
+    shared_top, shared_tables = split(shared_text)
+    local_top, local_tables = split(local_text)
+
+    shared_keys = {}
+    for line in shared_top:
+        key = key_of(line)
+        if key:
+            shared_keys[key] = line if line.endswith("\n") else line + "\n"
+
+    top, seen = [], set()
+    for line in local_top:
+        key = key_of(line)
+        if key in shared_keys:
+            if key not in seen:
+                top.append(shared_keys[key])
+            seen.add(key)
+        else:
+            top.append(line)
+    while top and not top[-1].strip():
+        top.pop()
+    top += [shared_keys[k] for k in shared_keys if k not in seen]
+    top.append("\n")
+
+    shared_map = {name: lines for name, lines in shared_tables}
+    out, used = list(top), set()
+    for name, lines in local_tables:
+        if name in shared_map:
+            out += block(shared_map[name])
+            used.add(name)
+        else:
+            out += block(lines)
+    for name, lines in shared_tables:
+        if name not in used:
+            out += block(lines)
+    return "".join(out).rstrip("\n") + "\n"
+
+
+def main(argv):
+    dry_run = "--dry-run" in argv
+    args = [a for a in argv if a != "--dry-run"]
+    if not args:
+        sys.exit(__doc__)
+    shared_path = args[0]
+    local_path = args[1] if len(args) > 1 else os.path.expanduser("~/.codex/config.toml")
+
+    shared_text = open(shared_path).read()
+    shared = tomllib.loads(shared_text)
+    local_text = open(local_path).read() if os.path.exists(local_path) else ""
+    merged_text = merge(shared_text, local_text)
+
+    merged = tomllib.loads(merged_text)  # refuse to write invalid TOML
+    for key, value in shared.items():
+        if not isinstance(value, dict) and merged.get(key) != value:
+            sys.exit(f"codex-config-sync: {key} did not merge cleanly; nothing written")
+
+    if merged_text == local_text:
+        print("Codex config already matches the shared settings.")
+        return
+    diff = difflib.unified_diff(
+        local_text.splitlines(keepends=True), merged_text.splitlines(keepends=True),
+        fromfile=local_path, tofile=f"{local_path} (merged)")
+    if dry_run:
+        sys.stdout.writelines(diff)
+        return
+    if local_text:
+        shutil.copyfile(local_path, local_path + ".before-sync")
+    with open(local_path, "w") as f:  # in place, so symlinks to it stay intact
+        f.write(merged_text)
+    print(f"Codex config updated: {local_path} (previous copy: {local_path}.before-sync)")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

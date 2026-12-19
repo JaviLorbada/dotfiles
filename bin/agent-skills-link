@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Links every skill folder in a directory into the places agents look for skills:
+#   ~/.agents/skills         Codex (every Codex account on this Mac reads it)
+#   ~/.claude/skills         Claude Code
+#   ~/.claude-work/skills    a second Claude Code account, if that folder exists
+# A skill folder containing a `.codex-only` file is linked for Codex only.
+# Codex also reads ~/.codex/skills, so a same-named skill there is moved out to
+# avoid listing it twice. Real folders in the way are moved to
+# ~/.local/share/agent-skills-backup/<timestamp>/ rather than deleted.
+#
+# Usage: agent-skills-link <skills-dir>      Safe to run again.
+set -euo pipefail
+
+src="${1:?usage: agent-skills-link <skills-dir>}"
+src="$(cd "$src" && pwd)"
+backup_root="$HOME/.local/share/agent-skills-backup/$(date +%Y%m%d%H%M%S)"
+
+move_aside() { # move_aside <path> <label>
+  mkdir -p "$backup_root/$2"
+  mv "$1" "$backup_root/$2/"
+  echo "  moved $1 to $backup_root/$2/"
+}
+
+link_into() { # link_into <skill-dir> <target-dir>
+  local skill="$1" dir="$2" target
+  target="$dir/$(basename "$skill")"
+  mkdir -p "$dir"
+  if [ -e "$target" ] && [ ! -L "$target" ]; then
+    move_aside "$target" "$(basename "$(dirname "$dir")")"
+  fi
+  ln -sfn "$skill" "$target"
+}
+
+for skill in "$src"/*/; do
+  skill="${skill%/}"
+  [ -f "$skill/SKILL.md" ] || continue
+  name="$(basename "$skill")"
+
+  link_into "$skill" "$HOME/.agents/skills"
+
+  codex_copy="$HOME/.codex/skills/$name"
+  if [ -L "$codex_copy" ]; then
+    rm "$codex_copy"
+  elif [ -e "$codex_copy" ]; then
+    move_aside "$codex_copy" ".codex"
+  fi
+
+  if [ -f "$skill/.codex-only" ]; then
+    echo "Skill linked for Codex only: $name"
+    continue
+  fi
+
+  link_into "$skill" "$HOME/.claude/skills"
+  if [ -d "$HOME/.claude-work" ]; then
+    link_into "$skill" "$HOME/.claude-work/skills"
+  fi
+  echo "Skill linked: $name"
+done

@@ -118,28 +118,19 @@ if [ -d "$CLAUDE_SOURCE_DIR" ]; then
 fi
 
 # ============================================================================
-# Codex Skills
+# Agent skills and Codex settings
 # ============================================================================
-CODEX_SKILLS_SOURCE_DIR="$DOTFILES_DIR/skills"
-CODEX_SKILLS_TARGET_DIR="$HOME/.codex/skills"
+# agent-skills-link links a folder of skills for Codex and Claude Code.
+# codex-config-sync merges shared Codex settings into ~/.codex/config.toml.
+# Both are linked into ~/.local/bin so the private extras can use them too.
+for tool in agent-skills-link codex-config-sync; do
+    mkdir -p "$LOCAL_BIN_DIR"
+    chmod +x "$DOTFILES_DIR/bin/$tool"
+    ln -sf "$DOTFILES_DIR/bin/$tool" "$LOCAL_BIN_DIR/$tool"
+    echo "$tool linked to $LOCAL_BIN_DIR/$tool"
+done
 
-if [ -d "$CODEX_SKILLS_SOURCE_DIR" ]; then
-    echo "Setting up Codex skills..."
-    mkdir -p "$CODEX_SKILLS_TARGET_DIR"
-
-    for skill_dir in "$CODEX_SKILLS_SOURCE_DIR"/*; do
-        [ -d "$skill_dir" ] || continue
-
-        skill_name="$(basename "$skill_dir")"
-        skill_target="$CODEX_SKILLS_TARGET_DIR/$skill_name"
-
-        if [ -e "$skill_target" ] && [ ! -L "$skill_target" ]; then
-            backup_target="${skill_target}.backup.$(date +%Y%m%d%H%M%S)"
-            echo "Codex skill directory exists for $skill_name, backing up to $backup_target"
-            mv "$skill_target" "$backup_target"
-        fi
-
-        ln -sfn "$skill_dir" "$skill_target"
-        echo "Codex skill linked: $skill_name"
-    done
+if [ -d "$DOTFILES_DIR/skills" ]; then
+    echo "Setting up agent skills..."
+    "$DOTFILES_DIR/bin/agent-skills-link" "$DOTFILES_DIR/skills"
 fi
