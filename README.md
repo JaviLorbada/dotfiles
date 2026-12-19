@@ -204,7 +204,8 @@ Run `p10k configure` to set up your prompt.
 │   ├── claude-memory-sync    # Shares Claude Code project memory through a git repo
 │   ├── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
 │   ├── skills-update         # Refreshes skills listed in skills/sources.tsv from upstream
-│   └── xcode-skills          # Exports the agent skills that ship inside Xcode
+│   ├── xcode-skills          # Exports the agent skills that ship inside Xcode
+│   └── notify-on-failure     # Notifies when a background job fails
 ├── launchd/
 │   └── local.xcode-skills.plist  # Re-exports Xcode's skills after Xcode updates
 ├── githooks/
@@ -261,6 +262,10 @@ Skills copied from other repos are listed in `skills/sources.tsv` (name, repo, f
 ### Apple's skills from Xcode
 
 Xcode ships Apple-written agent skills (swiftui-specialist, app-intents-specialist, xctrace, modernize-tests and others) in its own format. `xcode-skills` rebuilds them as normal skill folders in `~/.local/share/xcode-skills` and links them with `agent-skills-link`, so Codex and Claude Code get the same version as the installed Xcode. `./install.sh` runs it and loads a launchd job (`launchd/local.xcode-skills.plist`) that runs it again whenever Xcode is updated. If a new Xcode drops a skill, the previous copy is kept. Log: `~/Library/Logs/xcode-skills.log`.
+
+### Failure notifications
+
+Background jobs run through `notify-on-failure <job> <command>`, which shows a macOS notification when the job starts failing (with the last line of its output), reminds you once a day while it keeps failing, and tells you when it works again. The output still goes to the job's log.
 
 ### Sharing Claude Code memory
 

@@ -9,6 +9,9 @@
   <string>local.xcode-skills</string>
   <key>ProgramArguments</key>
   <array>
+    <!-- notify-on-failure shows a notification if the export fails. -->
+    <string>__HOME__/.local/libexec/notify-on-failure</string>
+    <string>xcode-skills</string>
     <string>__HOME__/.local/libexec/xcode-skills</string>
   </array>
   <key>EnvironmentVariables</key>

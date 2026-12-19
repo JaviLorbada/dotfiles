@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Runs a command for a background job and shows a macOS notification when the
+# job starts failing, and again when it works again. While it keeps failing it
+# reminds you once a day, not on every run. Output still goes to stdout and
+# stderr, so the job's log keeps everything.
+#
+# Usage: notify-on-failure <job name> <command> [args...]
+# NOTIFY_COMMAND replaces the notifier (it gets the title and message as
+# arguments); the tests use it. State lives in ~/.local/state/notify-on-failure.
+set -uo pipefail
+
+name="${1:?usage: notify-on-failure <job name> <command> [args...]}"
+shift
+[ $# -gt 0 ] || { echo "usage: notify-on-failure <job name> <command> [args...]" >&2; exit 2; }
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/notify-on-failure"
+state="$state_dir/$name"
+mkdir -p "$state_dir"
+
+notify() { # notify <title> <message>
+  if [ -n "${NOTIFY_COMMAND:-}" ]; then
+    "$NOTIFY_COMMAND" "$1" "$2"
+  else
+    osascript - "$1" "$2" >/dev/null 2>&1 <<'EOF' || true
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv)
+end run
+EOF
+  fi
+}
+
+output="$(mktemp)"
+trap 'rm -f "$output"' EXIT
+"$@" >"$output" 2>&1
+status=$?
+cat "$output"
+
+if [ "$status" -eq 0 ]; then
+  if [ -f "$state" ]; then
+    rm -f "$state"
+    notify "$name is working again" "The last run succeeded."
+  fi
+  exit 0
+fi
+
+stamp="$(date '+%Y-%m-%d %H:%M:%S')"
+echo "[$stamp] $name failed with exit code $status" >&2
+# The last line of output usually says what went wrong.
+reason="$(grep -v '^[[:space:]]*$' "$output" | tail -1 | cut -c1-200)"
+[ -n "$reason" ] || reason="exit code $status"
+now="$(date +%s)"
+last="$(cat "$state" 2>/dev/null || echo 0)"
+case "$last" in ''|*[!0-9]*) last=0 ;; *) ;; esac
+if [ $((now - last)) -ge 86400 ]; then
+  notify "$name failed" "$reason Log: ~/Library/Logs/$name.log"
+  echo "$now" > "$state"
+fi
+exit "$status"

@@ -125,8 +125,9 @@ fi
 # skills-update refreshes skills that come from another repo (skills/sources.tsv).
 # claude-memory-sync shares Claude Code project memory through a git repo.
 # xcode-skills exports the skills that ship inside Xcode and links them.
+# notify-on-failure shows a notification when a background job fails.
 # They're linked into ~/.local/bin so the private extras can use them too.
-for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync xcode-skills; do
+for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync xcode-skills notify-on-failure; do
     mkdir -p "$LOCAL_BIN_DIR"
     chmod +x "$DOTFILES_DIR/bin/$tool"
     ln -sf "$DOTFILES_DIR/bin/$tool" "$LOCAL_BIN_DIR/$tool"
@@ -146,7 +147,8 @@ case "$XCODE_APP" in *.app) ;; *) XCODE_APP="/Applications/Xcode.app" ;; esac
 if [ "$(uname)" = Darwin ] && [ -d "$XCODE_APP" ]; then
     echo "Setting up Xcode's agent skills..."
     mkdir -p "$HOME/.local/libexec" "$HOME/Library/LaunchAgents"
-    install -m 755 "$DOTFILES_DIR/bin/xcode-skills" "$DOTFILES_DIR/bin/agent-skills-link" "$HOME/.local/libexec/"
+    install -m 755 "$DOTFILES_DIR/bin/xcode-skills" "$DOTFILES_DIR/bin/agent-skills-link" \
+        "$DOTFILES_DIR/bin/notify-on-failure" "$HOME/.local/libexec/"
     "$HOME/.local/libexec/xcode-skills" --force
     XCODE_AGENT="$HOME/Library/LaunchAgents/local.xcode-skills.plist"
     sed -e "s#__HOME__#$HOME#g" -e "s#__XCODE__#$XCODE_APP#g" \

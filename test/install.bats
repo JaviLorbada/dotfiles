@@ -135,7 +135,7 @@ teardown() {
 }
 
 @test "install.sh links the agent tools into ~/.local/bin" {
-  for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync xcode-skills; do
+  for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync xcode-skills notify-on-failure; do
     grep -q "$tool" "${DOTFILES_DIR}/install.sh"
     [ -x "${DOTFILES_DIR}/bin/$tool" ]
   done

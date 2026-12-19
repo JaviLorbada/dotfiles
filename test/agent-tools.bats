@@ -374,3 +374,68 @@ make_xcode() {
   [ "$status" -eq 0 ]
   [ ! -e "$XCODE_SKILLS_DIR" ]
 }
+
+# =============================================================================
+# notify-on-failure
+# =============================================================================
+
+# Records notifications in $TEST_TEMP_DIR/notifications instead of showing them.
+use_fake_notifier() {
+  export NOTIFY_COMMAND="$TEST_TEMP_DIR/notify"
+  printf '#!/bin/sh\necho "$1 | $2" >> "%s/notifications"\n' "$TEST_TEMP_DIR" > "$NOTIFY_COMMAND"
+  chmod +x "$NOTIFY_COMMAND"
+}
+
+notifications() {
+  cat "$TEST_TEMP_DIR/notifications" 2>/dev/null
+}
+
+@test "notify-on-failure stays quiet when the job works" {
+  use_fake_notifier
+  run "${DOTFILES_DIR}/bin/notify-on-failure" job echo hello
+  [ "$status" -eq 0 ]
+  [ "$output" = hello ]
+  [ -z "$(notifications)" ]
+}
+
+@test "notify-on-failure notifies with the job's last line and keeps its exit code" {
+  use_fake_notifier
+  run "${DOTFILES_DIR}/bin/notify-on-failure" job sh -c 'echo working; echo "fatal: 403" >&2; exit 3'
+  [ "$status" -eq 3 ]
+  [[ "$output" == *"fatal: 403"* ]]
+  [[ "$(notifications)" == "job failed | fatal: 403 Log: ~/Library/Logs/job.log" ]]
+}
+
+@test "notify-on-failure notifies once while a job keeps failing, then when it recovers" {
+  use_fake_notifier
+  "${DOTFILES_DIR}/bin/notify-on-failure" job false || true
+  "${DOTFILES_DIR}/bin/notify-on-failure" job false || true
+  [ "$(notifications | wc -l | tr -d ' ')" -eq 1 ]
+
+  "${DOTFILES_DIR}/bin/notify-on-failure" job true
+  [ "$(notifications | wc -l | tr -d ' ')" -eq 2 ]
+  [[ "$(notifications | tail -1)" == "job is working again | "* ]]
+
+  "${DOTFILES_DIR}/bin/notify-on-failure" job true
+  [ "$(notifications | wc -l | tr -d ' ')" -eq 2 ]
+}
+
+@test "notify-on-failure reminds again after a day of failures" {
+  use_fake_notifier
+  "${DOTFILES_DIR}/bin/notify-on-failure" job false || true
+  echo $(( $(date +%s) - 90000 )) > "$HOME/.local/state/notify-on-failure/job"
+  "${DOTFILES_DIR}/bin/notify-on-failure" job false || true
+  [ "$(notifications | wc -l | tr -d ' ')" -eq 2 ]
+}
+
+@test "claude-memory-sync fails when the push fails, so the job can report it" {
+  export CLAUDE_MEMORY_REPO="$TEST_TEMP_DIR/memory-repo"
+  git init -q "$CLAUDE_MEMORY_REPO"
+  git -C "$CLAUDE_MEMORY_REPO" remote add origin "$TEST_TEMP_DIR/no-such-remote.git"
+  mem="$HOME/.claude/projects/$(workspace_key app)/memory"
+  mkdir -p "$mem"
+  echo fact > "$mem/fact.md"
+
+  run "${DOTFILES_DIR}/bin/claude-memory-sync"
+  [ "$status" -ne 0 ]
+}
