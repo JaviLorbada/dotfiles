@@ -5,3 +5,4 @@
 .env.local
 !.claude/
 Brewfile.lock.json
+__pycache__/
