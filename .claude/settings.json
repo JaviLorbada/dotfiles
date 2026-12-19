@@ -21,7 +21,6 @@
       "WebFetch(domain:stackoverflow.com)",
       "WebFetch(domain:swiftpackageindex.com)",
       "WebFetch(domain:www.hackingwithswift.com)",
-      "WebFetch(domain:www.shortcut.com)",
       "Bash(git add:*)",
       "Bash(git branch:*)",
       "Bash(git checkout:*)",
