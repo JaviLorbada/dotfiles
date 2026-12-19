@@ -203,7 +203,10 @@ Run `p10k configure` to set up your prompt.
 │   ├── agent-skills-link     # Links a folder of skills for Codex and Claude Code
 │   ├── claude-memory-sync    # Shares Claude Code project memory through a git repo
 │   ├── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
-│   └── skills-update         # Refreshes skills listed in skills/sources.tsv from upstream
+│   ├── skills-update         # Refreshes skills listed in skills/sources.tsv from upstream
+│   └── xcode-skills          # Exports the agent skills that ship inside Xcode
+├── launchd/
+│   └── local.xcode-skills.plist  # Re-exports Xcode's skills after Xcode updates
 ├── githooks/
 │   ├── pre-commit            # Keeps work details out of commits
 │   └── pre-push              # Runs `make test` before every push
@@ -254,6 +257,10 @@ A skill folder with a `.codex-only` file in it is linked for Codex only. A real 
 ### Updating third-party skills
 
 Skills copied from other repos are listed in `skills/sources.tsv` (name, repo, folder). `skills-update` replaces each one with the upstream folder's current contents, keeps the upstream `LICENSE` beside it, and writes the source commit to `.upstream`. Review the changes with `git diff`, commit, then `git pull` on other Macs. To add one, add a line to `skills/sources.tsv` and run `skills-update`.
+
+### Apple's skills from Xcode
+
+Xcode ships Apple-written agent skills (swiftui-specialist, app-intents-specialist, xctrace, modernize-tests and others) in its own format. `xcode-skills` rebuilds them as normal skill folders in `~/.local/share/xcode-skills` and links them with `agent-skills-link`, so Codex and Claude Code get the same version as the installed Xcode. `./install.sh` runs it and loads a launchd job (`launchd/local.xcode-skills.plist`) that runs it again whenever Xcode is updated. If a new Xcode drops a skill, the previous copy is kept. Log: `~/Library/Logs/xcode-skills.log`.
 
 ### Sharing Claude Code memory
 

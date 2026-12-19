@@ -7,6 +7,7 @@
 # Codex also reads ~/.codex/skills, so a same-named skill there is moved out to
 # avoid listing it twice. Real folders in the way are moved to
 # ~/.local/share/agent-skills-backup/<timestamp>/ rather than deleted.
+# Links into <skills-dir> whose skill is gone are removed.
 #
 # Usage: agent-skills-link <skills-dir>      Safe to run again.
 set -euo pipefail
@@ -55,4 +56,16 @@ for skill in "$src"/*/; do
     link_into "$skill" "$HOME/.claude-work/skills"
   fi
   echo "Skill linked: $name"
+done
+
+# Remove links to skills that are no longer in this folder
+for dir in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.claude-work/skills"; do
+  [ -d "$dir" ] || continue
+  for link in "$dir"/*; do
+    [ -L "$link" ] && [ ! -e "$link" ] || continue
+    case "$(readlink "$link")" in
+      "$src"/*) rm "$link"; echo "Removed link to missing skill: $link" ;;
+      *) ;;
+    esac
+  done
 done

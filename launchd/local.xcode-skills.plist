@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Re-exports Xcode's agent skills when Xcode changes. It runs at login, when
+     the watched Info.plist changes, and once a day; xcode-skills does nothing
+     unless the Xcode version changed. install.sh fills in __HOME__ and __XCODE__. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.xcode-skills</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/.local/libexec/xcode-skills</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>WatchPaths</key>
+  <array>
+    <string>__XCODE__/Contents/Info.plist</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>86400</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/xcode-skills.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/xcode-skills.log</string>
+</dict>
+</plist>

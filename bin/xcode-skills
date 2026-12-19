@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Export the agent skills that ship inside Xcode, then link them for every agent.
+
+Xcode keeps Apple's skills (swiftui-specialist, app-intents-specialist, ...) in
+IDEIntelligenceChat.framework as <skill>.idechatprompttemplate (the SKILL.md
+text) plus <skill>-ref-<file>.packaged (the files in references/).
+modernize-tests is compiled into IDETestPlanEditor instead. This rebuilds them
+as normal skill folders in ~/.local/share/xcode-skills and runs
+agent-skills-link on that folder, so Codex and Claude Code see them.
+
+It does nothing when the folder already matches the installed Xcode, so it's
+cheap to run often; a launchd job runs it after Xcode updates. If a skill can't
+be found in a new Xcode, the previous copy is kept and a warning printed.
+
+Usage: xcode-skills [--force] [--no-link]
+XCODE_APP overrides the Xcode to read (default: the one xcode-select points at,
+else /Applications/Xcode.app). XCODE_SKILLS_DIR overrides the output folder.
+"""
+import glob
+import json
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+TEMPLATE_DIRS = "Contents/PlugIns/*/Versions/A/Resources"
+# Skills compiled into a binary: (name, binary inside the app, start of the body).
+# The description is the string stored just before the body.
+EMBEDDED = [
+    ("modernize-tests",
+     "Contents/PlugIns/IDETestPlanEditor.framework/Versions/A/IDETestPlanEditor",
+     b"# Modernize Tests\n"),
+]
+NAME = re.compile(r"^---\s*\nname:\s*([A-Za-z0-9][A-Za-z0-9_-]*)\s*\n")
+
+
+def xcode_app():
+    if os.environ.get("XCODE_APP"):
+        return os.environ["XCODE_APP"]
+    try:
+        dev = subprocess.run(["xcode-select", "-p"], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        app = os.path.dirname(os.path.dirname(dev))
+        if app.endswith(".app"):
+            return app
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return "/Applications/Xcode.app"
+
+
+def xcode_version(app):
+    def read(path):
+        try:
+            with open(os.path.join(app, "Contents", path), "rb") as f:
+                return plistlib.load(f)
+        except (OSError, plistlib.InvalidFileException):
+            return {}
+    info, version = read("Info.plist"), read("version.plist")
+    short = info.get("CFBundleShortVersionString", "?")
+    build = version.get("ProductBuildVersion") or info.get("DTXcodeBuild", "?")
+    return f"{app} {short} ({build})"
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text if text.endswith("\n") else text + "\n")
+
+
+def export_templates(app, out):
+    names = []
+    for res in sorted(glob.glob(os.path.join(app, TEMPLATE_DIRS))):
+        for template in sorted(glob.glob(os.path.join(res, "*.idechatprompttemplate"))):
+            with open(template, errors="replace") as f:
+                text = f.read()
+            match = NAME.match(text)
+            if not match:
+                continue  # a prompt template, not a skill
+            name = match.group(1)
+            write(os.path.join(out, name, "SKILL.md"), text)
+            prefix = name + "-ref-"
+            refs_dir = os.path.join(out, name, "references")
+            for ref in sorted(os.listdir(res)):
+                if ref.startswith(prefix) and ref.endswith(".packaged"):
+                    os.makedirs(refs_dir, exist_ok=True)
+                    target = ref[len(prefix):-len(".packaged")]
+                    shutil.copyfile(os.path.join(res, ref), os.path.join(refs_dir, target))
+            names.append(name)
+    return names
+
+
+def c_string_before(data, end):
+    """The NUL-terminated string that ends just before `end`, skipping padding."""
+    while end > 0 and data[end - 1] == 0:
+        end -= 1
+    start = data.rfind(b"\0", 0, end) + 1
+    return data[start:end]
+
+
+def export_embedded(app, out):
+    names = []
+    for name, binary, marker in EMBEDDED:
+        try:
+            with open(os.path.join(app, binary), "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        start = data.find(marker)
+        if start < 0:
+            continue
+        body = data[start:data.find(b"\0", start)].decode("utf-8", "replace")
+        description = c_string_before(data, start).decode("utf-8", "replace").strip()
+        if not description or len(description) > 1024 or "\n" in description:
+            continue
+        write(os.path.join(out, name, "SKILL.md"),
+              f"---\nname: {name}\ndescription: {json.dumps(description, ensure_ascii=False)}\n---\n{body}")
+        names.append(name)
+    return names
+
+
+def main(argv):
+    force, link = "--force" in argv, "--no-link" not in argv
+    app = xcode_app()
+    dest = os.environ.get("XCODE_SKILLS_DIR",
+                          os.path.expanduser("~/.local/share/xcode-skills"))
+    stamp_path = os.path.join(dest, ".xcode-version")
+
+    if not os.path.isdir(os.path.join(app, "Contents")):
+        print(f"xcode-skills: no Xcode at {app}; nothing to do")
+        return 0
+    stamp = xcode_version(app)
+    if not force and os.path.exists(stamp_path) and open(stamp_path).read().strip() == stamp:
+        return 0
+
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    work = tempfile.mkdtemp(prefix=".xcode-skills-", dir=os.path.dirname(dest))
+    try:
+        found = export_templates(app, work) + export_embedded(app, work)
+        if not found:
+            print(f"xcode-skills: found no skills in {app}; left {dest} as it is",
+                  file=sys.stderr)
+            return 1
+        previous = [d for d in os.listdir(dest)
+                    if os.path.isfile(os.path.join(dest, d, "SKILL.md"))] if os.path.isdir(dest) else []
+        for name in sorted(set(previous) - set(found)):
+            print(f"xcode-skills: {name} isn't in this Xcode; keeping the previous copy")
+            shutil.copytree(os.path.join(dest, name), os.path.join(work, name))
+        write(os.path.join(work, ".xcode-version"), stamp)
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        os.rename(work, dest)
+        work = None
+    finally:
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+
+    print(f"Exported {len(found)} skills from {stamp}: {', '.join(sorted(found))}", flush=True)
+    if link:
+        linker = os.path.join(os.path.dirname(os.path.realpath(__file__)), "agent-skills-link")
+        return subprocess.call([linker, dest])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -22,7 +22,7 @@ test: syntax shellcheck bats
 # Shell scripts checked by `make syntax` and `make shellcheck` (CI runs both)
 SHELL_SCRIPTS := install.sh setup.sh githooks/pre-commit githooks/pre-push bin/devclean \
 	bin/agent-skills-link bin/skills-update bin/claude-memory-sync
-PYTHON_SCRIPTS := bin/codex-config-sync
+PYTHON_SCRIPTS := bin/codex-config-sync bin/xcode-skills
 
 # Syntax validation
 syntax:

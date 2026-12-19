@@ -135,7 +135,7 @@ teardown() {
 }
 
 @test "install.sh links the agent tools into ~/.local/bin" {
-  for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync; do
+  for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync xcode-skills; do
     grep -q "$tool" "${DOTFILES_DIR}/install.sh"
     [ -x "${DOTFILES_DIR}/bin/$tool" ]
   done
@@ -144,4 +144,9 @@ teardown() {
 @test "install.sh links the dotfiles skills for every agent" {
   run grep 'agent-skills-link" "$DOTFILES_DIR/skills"' "${DOTFILES_DIR}/install.sh"
   [ "$status" -eq 0 ]
+}
+
+@test "install.sh sets up the Xcode skills launchd job from launchd/" {
+  grep -q 'launchd/local.xcode-skills.plist' "${DOTFILES_DIR}/install.sh"
+  plutil -lint "${DOTFILES_DIR}/launchd/local.xcode-skills.plist"
 }

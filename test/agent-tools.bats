@@ -293,3 +293,84 @@ workspace_key() { # the Claude Code project folder name for a Workspace project
   run "${DOTFILES_DIR}/bin/claude-memory-sync" --no-git
   [ "$status" -ne 0 ]
 }
+
+@test "agent-skills-link removes links to skills that were removed" {
+  src="$TEST_TEMP_DIR/skills"
+  make_skill "$src" alpha
+  make_skill "$src" beta
+  "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  rm -rf "$src/beta"
+  other="$TEST_TEMP_DIR/elsewhere"
+  ln -s "$other/gone" "$HOME/.claude/skills/not-ours"
+
+  run "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.claude/skills/alpha" ]
+  [ ! -L "$HOME/.claude/skills/beta" ]
+  [ ! -L "$HOME/.agents/skills/beta" ]
+  [ -L "$HOME/.claude/skills/not-ours" ]
+}
+
+# =============================================================================
+# xcode-skills
+# =============================================================================
+
+# Builds a fake Xcode.app with one packaged skill, one prompt template that isn't
+# a skill, and modernize-tests compiled into a binary. $1 is the version.
+make_xcode() {
+  app="$TEST_TEMP_DIR/Xcode.app"
+  res="$app/Contents/PlugIns/IDEIntelligenceChat.framework/Versions/A/Resources"
+  bin="$app/Contents/PlugIns/IDETestPlanEditor.framework/Versions/A"
+  mkdir -p "$res" "$bin"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>%s</string></dict></plist>\n' "$1" > "$app/Contents/Info.plist"
+  printf -- '---\nname: swift-tips\ndescription: >-\n  Tips.\n---\nRead references/one.md.' > "$res/swift-tips.idechatprompttemplate"
+  printf 'Reference one' > "$res/swift-tips-ref-one.md.packaged"
+  printf 'You are a helpful assistant.' > "$res/BasicSystemPrompt.idechatprompttemplate"
+  printf 'junk\0Modernize test suites.\0\0\0\0# Modernize Tests\n\nBody.\0more' > "$bin/IDETestPlanEditor"
+  export XCODE_APP="$app" XCODE_SKILLS_DIR="$TEST_TEMP_DIR/xcode-skills"
+}
+
+@test "xcode-skills exports Xcode's skills and links them" {
+  make_xcode 27.2
+  run "${DOTFILES_DIR}/bin/xcode-skills"
+  [ "$status" -eq 0 ]
+  out="$XCODE_SKILLS_DIR"
+  grep -q '^name: swift-tips' "$out/swift-tips/SKILL.md"
+  [ "$(cat "$out/swift-tips/references/one.md")" = "Reference one" ]
+  [ ! -e "$out/BasicSystemPrompt" ]
+  grep -q '^description: "Modernize test suites."' "$out/modernize-tests/SKILL.md"
+  grep -q '^# Modernize Tests' "$out/modernize-tests/SKILL.md"
+  [ "$(readlink "$HOME/.claude/skills/swift-tips")" = "$out/swift-tips" ]
+  [ -L "$HOME/.agents/skills/modernize-tests" ]
+}
+
+@test "xcode-skills does nothing until Xcode changes" {
+  make_xcode 27.2
+  "${DOTFILES_DIR}/bin/xcode-skills" --no-link
+  run "${DOTFILES_DIR}/bin/xcode-skills" --no-link
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+
+  make_xcode 27.3
+  run "${DOTFILES_DIR}/bin/xcode-skills" --no-link
+  [[ "$output" == *"27.3"* ]]
+}
+
+@test "xcode-skills keeps a skill that a newer Xcode no longer has" {
+  make_xcode 27.2
+  "${DOTFILES_DIR}/bin/xcode-skills" --no-link
+  make_xcode 27.3
+  printf 'no skill here\0' > "$bin/IDETestPlanEditor"
+
+  run "${DOTFILES_DIR}/bin/xcode-skills" --no-link
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"keeping the previous copy"* ]]
+  [ -f "$XCODE_SKILLS_DIR/modernize-tests/SKILL.md" ]
+}
+
+@test "xcode-skills is fine without Xcode" {
+  export XCODE_APP="$TEST_TEMP_DIR/missing.app" XCODE_SKILLS_DIR="$TEST_TEMP_DIR/xcode-skills"
+  run "${DOTFILES_DIR}/bin/xcode-skills"
+  [ "$status" -eq 0 ]
+  [ ! -e "$XCODE_SKILLS_DIR" ]
+}

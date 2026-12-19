@@ -124,8 +124,9 @@ fi
 # codex-config-sync merges shared Codex settings into ~/.codex/config.toml.
 # skills-update refreshes skills that come from another repo (skills/sources.tsv).
 # claude-memory-sync shares Claude Code project memory through a git repo.
-# Both are linked into ~/.local/bin so the private extras can use them too.
-for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync; do
+# xcode-skills exports the skills that ship inside Xcode and links them.
+# They're linked into ~/.local/bin so the private extras can use them too.
+for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync xcode-skills; do
     mkdir -p "$LOCAL_BIN_DIR"
     chmod +x "$DOTFILES_DIR/bin/$tool"
     ln -sf "$DOTFILES_DIR/bin/$tool" "$LOCAL_BIN_DIR/$tool"
@@ -135,4 +136,21 @@ done
 if [ -d "$DOTFILES_DIR/skills" ]; then
     echo "Setting up agent skills..."
     "$DOTFILES_DIR/bin/agent-skills-link" "$DOTFILES_DIR/skills"
+fi
+
+# Apple's skills ship inside Xcode and change with it. A launchd job re-exports
+# them after Xcode updates. launchd can't read ~/Documents, so the job runs
+# copies of the scripts in ~/.local/libexec.
+XCODE_APP="$(xcode-select -p 2>/dev/null | sed 's#/Contents/Developer$##')"
+case "$XCODE_APP" in *.app) ;; *) XCODE_APP="/Applications/Xcode.app" ;; esac
+if [ "$(uname)" = Darwin ] && [ -d "$XCODE_APP" ]; then
+    echo "Setting up Xcode's agent skills..."
+    mkdir -p "$HOME/.local/libexec" "$HOME/Library/LaunchAgents"
+    install -m 755 "$DOTFILES_DIR/bin/xcode-skills" "$DOTFILES_DIR/bin/agent-skills-link" "$HOME/.local/libexec/"
+    "$HOME/.local/libexec/xcode-skills" --force
+    XCODE_AGENT="$HOME/Library/LaunchAgents/local.xcode-skills.plist"
+    sed -e "s#__HOME__#$HOME#g" -e "s#__XCODE__#$XCODE_APP#g" \
+        "$DOTFILES_DIR/launchd/local.xcode-skills.plist" > "$XCODE_AGENT"
+    launchctl bootout "gui/$(id -u)" "$XCODE_AGENT" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$XCODE_AGENT"
 fi
