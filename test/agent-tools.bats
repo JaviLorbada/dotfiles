@@ -1,0 +1,295 @@
+#!/usr/bin/env bats
+# Runs the agent tools in bin/ against a throwaway home folder.
+
+load test_helper
+
+setup() {
+  setup_temp_dir
+  export HOME="$TEST_TEMP_DIR/home"
+  mkdir -p "$HOME"
+  # Keep the user's git config (URL rewrites, signing) out of the tests.
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com
+  export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
+}
+
+teardown() {
+  teardown_temp_dir
+}
+
+make_skill() { # make_skill <dir> <name>
+  mkdir -p "$1/$2"
+  printf -- '---\nname: %s\n---\n' "$2" > "$1/$2/SKILL.md"
+}
+
+has_tomllib() {
+  python3 -c 'import tomllib' 2>/dev/null
+}
+
+# =============================================================================
+# agent-skills-link
+# =============================================================================
+
+@test "agent-skills-link links skills for Codex and Claude Code" {
+  src="$TEST_TEMP_DIR/skills"
+  make_skill "$src" alpha
+  mkdir -p "$src/not-a-skill"
+
+  run "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.agents/skills/alpha")" = "$src/alpha" ]
+  [ "$(readlink "$HOME/.claude/skills/alpha")" = "$src/alpha" ]
+  [ ! -e "$HOME/.agents/skills/not-a-skill" ]
+  [ ! -e "$HOME/.claude-work/skills" ]
+}
+
+@test "agent-skills-link links a second Claude account when it exists" {
+  src="$TEST_TEMP_DIR/skills"
+  make_skill "$src" alpha
+  mkdir -p "$HOME/.claude-work"
+
+  run "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.claude-work/skills/alpha")" = "$src/alpha" ]
+}
+
+@test "agent-skills-link keeps .codex-only skills out of Claude Code" {
+  src="$TEST_TEMP_DIR/skills"
+  make_skill "$src" codex-thing
+  touch "$src/codex-thing/.codex-only"
+
+  run "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.agents/skills/codex-thing" ]
+  [ ! -e "$HOME/.claude/skills/codex-thing" ]
+}
+
+@test "agent-skills-link moves real folders aside instead of deleting them" {
+  src="$TEST_TEMP_DIR/skills"
+  make_skill "$src" alpha
+  mkdir -p "$HOME/.claude/skills/alpha" "$HOME/.codex/skills/alpha"
+  echo keep > "$HOME/.claude/skills/alpha/notes.md"
+
+  run "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.claude/skills/alpha" ]
+  [ ! -e "$HOME/.codex/skills/alpha" ]
+  run find "$HOME/.local/share/agent-skills-backup" -name notes.md
+  [ -n "$output" ]
+}
+
+@test "agent-skills-link is safe to run twice" {
+  src="$TEST_TEMP_DIR/skills"
+  make_skill "$src" alpha
+  "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  run "${DOTFILES_DIR}/bin/agent-skills-link" "$src"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.agents/skills/alpha")" = "$src/alpha" ]
+  [ ! -e "$HOME/.local/share/agent-skills-backup" ]
+}
+
+# =============================================================================
+# codex-config-sync
+# =============================================================================
+
+@test "codex-config-sync merges shared settings and keeps local ones" {
+  has_tomllib || skip "python3 has no tomllib"
+  shared="$TEST_TEMP_DIR/shared.toml"
+  local_cfg="$TEST_TEMP_DIR/config.toml"
+  cat > "$shared" <<'EOF'
+model = "shared-model"
+
+[mcp_servers.docs]
+url = "https://example.com/mcp"
+EOF
+  cat > "$local_cfg" <<'EOF'
+model = "old-model"
+notify = ["local"]
+
+[mcp_servers.docs]
+url = "https://old.example.com"
+
+[desktop]
+path = "/Applications/Local.app"
+EOF
+
+  run "${DOTFILES_DIR}/bin/codex-config-sync" "$shared" "$local_cfg"
+  [ "$status" -eq 0 ]
+  run python3 - "$local_cfg" <<'EOF'
+import sys, tomllib
+c = tomllib.load(open(sys.argv[1], "rb"))
+assert c["model"] == "shared-model", c
+assert c["notify"] == ["local"], c
+assert c["mcp_servers"]["docs"]["url"] == "https://example.com/mcp", c
+assert c["desktop"]["path"] == "/Applications/Local.app", c
+EOF
+  [ "$status" -eq 0 ]
+  grep -q 'old-model' "$local_cfg.before-sync"
+}
+
+@test "codex-config-sync --dry-run changes nothing" {
+  has_tomllib || skip "python3 has no tomllib"
+  printf 'model = "new"\n' > "$TEST_TEMP_DIR/shared.toml"
+  printf 'model = "old"\n' > "$TEST_TEMP_DIR/config.toml"
+
+  run "${DOTFILES_DIR}/bin/codex-config-sync" --dry-run "$TEST_TEMP_DIR/shared.toml" "$TEST_TEMP_DIR/config.toml"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'+model = "new"'* ]]
+  [ "$(cat "$TEST_TEMP_DIR/config.toml")" = 'model = "old"' ]
+}
+
+@test "codex-config-sync writes through a symlinked config" {
+  has_tomllib || skip "python3 has no tomllib"
+  printf 'model = "new"\n' > "$TEST_TEMP_DIR/shared.toml"
+  printf 'model = "old"\n' > "$TEST_TEMP_DIR/config.toml"
+  ln -s "$TEST_TEMP_DIR/config.toml" "$TEST_TEMP_DIR/link.toml"
+
+  run "${DOTFILES_DIR}/bin/codex-config-sync" "$TEST_TEMP_DIR/shared.toml" "$TEST_TEMP_DIR/link.toml"
+  [ "$status" -eq 0 ]
+  [ -L "$TEST_TEMP_DIR/link.toml" ]
+  grep -q '"new"' "$TEST_TEMP_DIR/config.toml"
+}
+
+@test "codex-config-sync refuses invalid shared TOML" {
+  has_tomllib || skip "python3 has no tomllib"
+  printf 'model = \n' > "$TEST_TEMP_DIR/shared.toml"
+  printf 'model = "old"\n' > "$TEST_TEMP_DIR/config.toml"
+
+  run "${DOTFILES_DIR}/bin/codex-config-sync" "$TEST_TEMP_DIR/shared.toml" "$TEST_TEMP_DIR/config.toml"
+  [ "$status" -ne 0 ]
+  [ "$(cat "$TEST_TEMP_DIR/config.toml")" = 'model = "old"' ]
+}
+
+# =============================================================================
+# skills-update
+# =============================================================================
+
+@test "skills/sources.tsv lists existing skills with three tab-separated fields" {
+  while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    [ "$(printf '%s' "$line" | awk -F'\t' '{print NF}')" -eq 3 ]
+    name="${line%%$'\t'*}"
+    [ -f "${DOTFILES_DIR}/skills/$name/SKILL.md" ]
+  done < "${DOTFILES_DIR}/skills/sources.tsv"
+}
+
+@test "skills-update copies a skill from a git repo and records the commit" {
+  upstream="$TEST_TEMP_DIR/upstream"
+  make_skill "$upstream/skills" fancy
+  echo MIT > "$upstream/LICENSE"
+  git -C "$upstream" init -q
+  git -C "$upstream" add -A
+  git -C "$upstream" commit -qm init
+
+  dir="$TEST_TEMP_DIR/skills"
+  mkdir -p "$dir/fancy"
+  echo stale > "$dir/fancy/old.md"
+  printf 'fancy\tfile://%s\tskills/fancy\n' "$upstream" > "$dir/sources.tsv"
+
+  run "${DOTFILES_DIR}/bin/skills-update" "$dir"
+  [ "$status" -eq 0 ]
+  [ -f "$dir/fancy/SKILL.md" ]
+  [ -f "$dir/fancy/LICENSE" ]
+  [ ! -e "$dir/fancy/old.md" ]
+  grep -q "commit: $(git -C "$upstream" rev-parse HEAD)" "$dir/fancy/.upstream"
+}
+
+@test "skills-update leaves a skill alone when upstream is missing" {
+  dir="$TEST_TEMP_DIR/skills"
+  make_skill "$dir" fancy
+  printf 'fancy\tfile://%s/nope\tskills/fancy\n' "$TEST_TEMP_DIR" > "$dir/sources.tsv"
+
+  run "${DOTFILES_DIR}/bin/skills-update" "$dir"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"left fancy as it is"* ]]
+  [ -f "$dir/fancy/SKILL.md" ]
+}
+
+# =============================================================================
+# claude-memory-sync
+# =============================================================================
+
+workspace_key() { # the Claude Code project folder name for a Workspace project
+  printf '%s' "$HOME/Documents/Workspace/$1" | tr '/' '-'
+}
+
+@test "claude-memory-sync moves memory into the repo and links it back" {
+  export CLAUDE_MEMORY_REPO="$TEST_TEMP_DIR/memory-repo"
+  git init -q "$CLAUDE_MEMORY_REPO"
+  key="$(workspace_key app)"
+  mem="$HOME/.claude/projects/$key/memory"
+  mkdir -p "$mem"
+  echo "- [Fact](fact.md)" > "$mem/MEMORY.md"
+  echo fact > "$mem/fact.md"
+
+  run "${DOTFILES_DIR}/bin/claude-memory-sync" --no-git
+  [ "$status" -eq 0 ]
+  [ -L "$mem" ]
+  [ "$(cat "$CLAUDE_MEMORY_REPO/projects/$key/fact.md")" = fact ]
+}
+
+@test "claude-memory-sync merges MEMORY.md lines and keeps both versions of other files" {
+  export CLAUDE_MEMORY_REPO="$TEST_TEMP_DIR/memory-repo"
+  key="$(workspace_key app)"
+  repo_mem="$CLAUDE_MEMORY_REPO/projects/$key"
+  mkdir -p "$repo_mem"
+  git init -q "$CLAUDE_MEMORY_REPO"
+  printf -- '- shared\n- from repo\n' > "$repo_mem/MEMORY.md"
+  echo repo > "$repo_mem/fact.md"
+
+  mem="$HOME/.claude/projects/$key/memory"
+  mkdir -p "$mem"
+  printf -- '- shared\n- from this mac\n' > "$mem/MEMORY.md"
+  echo local > "$mem/fact.md"
+
+  run "${DOTFILES_DIR}/bin/claude-memory-sync" --no-git
+  [ "$status" -eq 0 ]
+  [ "$(grep -c -- '- shared' "$repo_mem/MEMORY.md")" -eq 1 ]
+  grep -q -- '- from repo' "$repo_mem/MEMORY.md"
+  grep -q -- '- from this mac' "$repo_mem/MEMORY.md"
+  [ "$(cat "$repo_mem/fact.md")" = repo ]
+  [ "$(cat "$repo_mem"/fact.from-*.md)" = local ]
+}
+
+@test "claude-memory-sync links repo projects into ~/.claude-work only when that account has them" {
+  export CLAUDE_MEMORY_REPO="$TEST_TEMP_DIR/memory-repo"
+  git init -q "$CLAUDE_MEMORY_REPO"
+  used="$(workspace_key used)"
+  unused="$(workspace_key unused)"
+  mkdir -p "$CLAUDE_MEMORY_REPO/projects/$used" "$CLAUDE_MEMORY_REPO/projects/$unused"
+  mkdir -p "$HOME/.claude-work/projects/$used"
+
+  run "${DOTFILES_DIR}/bin/claude-memory-sync" --no-git
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.claude/projects/$used/memory" ]
+  [ -L "$HOME/.claude/projects/$unused/memory" ]
+  [ -L "$HOME/.claude-work/projects/$used/memory" ]
+  [ ! -e "$HOME/.claude-work/projects/$unused" ]
+}
+
+@test "claude-memory-sync commits and pushes to the remote" {
+  remote="$TEST_TEMP_DIR/remote.git"
+  git init -q --bare "$remote"
+  export CLAUDE_MEMORY_REPO="$TEST_TEMP_DIR/memory-repo"
+  git init -q "$CLAUDE_MEMORY_REPO"
+  git -C "$CLAUDE_MEMORY_REPO" remote add origin "$remote"
+  mem="$HOME/.claude/projects/$(workspace_key app)/memory"
+  mkdir -p "$mem"
+  echo fact > "$mem/fact.md"
+
+  run "${DOTFILES_DIR}/bin/claude-memory-sync"
+  [ "$status" -eq 0 ]
+  run git -C "$remote" log --format=%s main
+  [[ "$output" == "Memory from "* ]]
+
+  # Nothing changed, so a second run makes no new commit.
+  run "${DOTFILES_DIR}/bin/claude-memory-sync"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$remote" rev-list --count main)" -eq 1 ]
+}
+
+@test "claude-memory-sync fails without a repo" {
+  export CLAUDE_MEMORY_REPO="$TEST_TEMP_DIR/missing"
+  run "${DOTFILES_DIR}/bin/claude-memory-sync" --no-git
+  [ "$status" -ne 0 ]
+}

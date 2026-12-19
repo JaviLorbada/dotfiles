@@ -93,3 +93,40 @@ stage_settings() {
   run grep -F 'config core.hooksPath githooks' "${DOTFILES_DIR}/install.sh"
   [ "$status" -eq 0 ]
 }
+
+# Runs githooks/pre-push in the throwaway repo, whose Makefile `test` target
+# exits with the given status. bats and shellcheck are stubbed unless $2 says no.
+run_pre_push() {
+  printf 'test:\n\t@echo running tests; exit %s\n' "$1" > Makefile
+  local bin="${TEST_TEMP_DIR}/bin"
+  mkdir -p "$bin"
+  if [ "${2:-yes}" = yes ]; then
+    printf '#!/bin/sh\n' > "$bin/bats"; cp "$bin/bats" "$bin/shellcheck"
+    chmod +x "$bin/bats" "$bin/shellcheck"
+    run env PATH="$bin:$PATH" TMPDIR="$TEST_TEMP_DIR" "${DOTFILES_DIR}/githooks/pre-push"
+  else
+    run env PATH="$bin:/usr/bin:/bin" TMPDIR="$TEST_TEMP_DIR" "${DOTFILES_DIR}/githooks/pre-push"
+  fi
+}
+
+@test "pre-push hook is executable" {
+  [ -x "${DOTFILES_DIR}/githooks/pre-push" ]
+}
+
+@test "pre-push allows the push when the tests pass" {
+  run_pre_push 0
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"all tests passed"* ]]
+}
+
+@test "pre-push stops the push when the tests fail" {
+  run_pre_push 1
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"push stopped"* ]]
+}
+
+@test "pre-push stops the push when bats or shellcheck is missing" {
+  run_pre_push 0 no
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"make install-deps"* ]]
+}

@@ -205,10 +205,13 @@ Run `p10k configure` to set up your prompt.
 │   ├── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
 │   └── skills-update         # Refreshes skills listed in skills/sources.tsv from upstream
 ├── githooks/
-│   └── pre-commit            # Keeps work details out of commits
+│   ├── pre-commit            # Keeps work details out of commits
+│   └── pre-push              # Runs `make test` before every push
 ├── skills/
 │   ├── sources.tsv           # Where the third-party skills come from
 │   └── <skill-name>/         # Skills for Codex and Claude Code
+├── test/                     # BATS tests, run by `make test` and CI
+├── Makefile                  # make test / syntax / shellcheck / bats
 ├── .zshrc                    # Main ZSH configuration
 ├── .zshrc.local.template     # Template for local secrets
 ├── .git-xcdiff               # Helper script used by git xpdiff aliases
@@ -259,6 +262,10 @@ Skills copied from other repos are listed in `skills/sources.tsv` (name, repo, f
 ### Sharing Codex settings
 
 `bin/codex-config-sync <shared.toml>` merges a file of shared Codex settings into `~/.codex/config.toml`. Each top-level key and each whole `[table]` in the shared file replaces the local one. Everything else, like what the Codex app manages, stays as each Mac has it. Use `--dry-run` to see the changes first.
+
+## Testing
+
+`make test` checks syntax, runs ShellCheck and runs the BATS tests in `test/`. GitHub Actions runs the same checks on every push. A pre-push hook (enabled by `./install.sh`) runs `make test` first and stops the push if anything fails; `make install-deps` installs `bats` and `shellcheck`. When you add a script, add it to `SHELL_SCRIPTS` in the Makefile and give it tests.
 
 ## Updating
 

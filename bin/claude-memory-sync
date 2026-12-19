@@ -41,7 +41,9 @@ merge_into() { # merge_into <from-dir> <to-dir>
       cp -p "$f" "$to/$name"
     elif ! cmp -s "$f" "$to/$name"; then
       if [ "$name" = MEMORY.md ]; then
-        grep -vxF -f "$to/$name" "$f" >> "$to/$name" || true
+        local missing
+        missing="$(grep -vxF -f "$to/$name" "$f" || true)"
+        [ -n "$missing" ] && printf '%s\n' "$missing" >> "$to/$name"
       else
         cp -p "$f" "$to/${name%.md}.from-$host.md"
         echo "Kept both versions of $(basename "$to")/$name"

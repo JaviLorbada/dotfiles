@@ -134,17 +134,14 @@ teardown() {
   [ -f "${DOTFILES_DIR}/skills/etsy-statement-workflow/scripts/extract_fee_rows.py" ]
 }
 
-@test "install.sh handles Codex skills configuration" {
-  run grep "CODEX_SKILLS_SOURCE_DIR" "${DOTFILES_DIR}/install.sh"
-  [ "$status" -eq 0 ]
+@test "install.sh links the agent tools into ~/.local/bin" {
+  for tool in agent-skills-link codex-config-sync skills-update claude-memory-sync; do
+    grep -q "$tool" "${DOTFILES_DIR}/install.sh"
+    [ -x "${DOTFILES_DIR}/bin/$tool" ]
+  done
 }
 
-@test "install.sh creates Codex skill symlinks" {
-  run grep 'ln -sfn "\$skill_dir" "\$skill_target"' "${DOTFILES_DIR}/install.sh"
-  [ "$status" -eq 0 ]
-}
-
-@test "install.sh backs up existing Codex skill directories" {
-  run grep "backup_target" "${DOTFILES_DIR}/install.sh"
+@test "install.sh links the dotfiles skills for every agent" {
+  run grep 'agent-skills-link" "$DOTFILES_DIR/skills"' "${DOTFILES_DIR}/install.sh"
   [ "$status" -eq 0 ]
 }

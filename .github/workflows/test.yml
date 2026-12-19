@@ -39,9 +39,7 @@ jobs:
 
       - name: Run ShellCheck
         run: |
-          echo "Running ShellCheck..."
-          shellcheck install.sh setup.sh bin/devclean githooks/pre-commit
-          echo "ShellCheck passed"
+          make syntax shellcheck
 
   # ==========================================================================
   # BATS Tests
@@ -54,6 +52,11 @@ jobs:
 
       - name: Install BATS
         run: brew install bats-core
+
+      # codex-config-sync needs tomllib (Python 3.11+)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
 
       - name: Run BATS tests
         run: |

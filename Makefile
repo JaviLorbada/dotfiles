@@ -19,25 +19,29 @@ help:
 test: syntax shellcheck bats
 	@echo "All tests passed!"
 
+# Shell scripts checked by `make syntax` and `make shellcheck` (CI runs both)
+SHELL_SCRIPTS := install.sh setup.sh githooks/pre-commit githooks/pre-push bin/devclean \
+	bin/agent-skills-link bin/skills-update bin/claude-memory-sync
+PYTHON_SCRIPTS := bin/codex-config-sync
+
 # Syntax validation
 syntax:
 	@echo "==> Checking Zsh syntax..."
 	@zsh -n .zshrc 2>/dev/null || echo "    (zsh not available, skipping)"
-	@echo "==> Checking Bash syntax (install.sh, setup.sh)..."
-	@bash -n install.sh
-	@bash -n setup.sh
-	@echo "==> Checking Bash syntax (bin/devclean)..."
-	@bash -n bin/devclean
-	@echo "==> Checking Bash syntax (githooks/pre-commit)..."
-	@bash -n githooks/pre-commit
+	@echo "==> Checking Bash syntax..."
+	@for f in $(SHELL_SCRIPTS); do bash -n "$$f" || exit 1; done
+	@echo "==> Checking Python syntax..."
+	@for f in $(PYTHON_SCRIPTS); do python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$$f" || exit 1; done
 	@echo "==> Syntax check passed!"
 
 # ShellCheck static analysis
 shellcheck:
 	@echo "==> Running ShellCheck..."
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck install.sh setup.sh bin/devclean githooks/pre-commit; \
+		shellcheck $(SHELL_SCRIPTS); \
 		echo "==> ShellCheck passed!"; \
+	elif [ -n "$$CI" ]; then \
+		echo "    ShellCheck is not installed" >&2; exit 1; \
 	else \
 		echo "    ShellCheck not installed, skipping (brew install shellcheck)"; \
 	fi

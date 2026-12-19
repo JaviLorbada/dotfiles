@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs the test suite before every push, so a push can't turn CI red.
+# Skip it once with `git push --no-verify`.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+missing=""
+for tool in bats shellcheck; do
+  command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+done
+if [ -n "$missing" ]; then
+  echo "pre-push: missing$missing; install with \`make install-deps\`" >&2
+  exit 1
+fi
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "pre-push: note: testing the working tree, which has uncommitted changes" >&2
+fi
+
+if ! make test >"${TMPDIR:-/tmp}/dotfiles-pre-push.log" 2>&1; then
+  grep -E '^not ok|^#|rror' "${TMPDIR:-/tmp}/dotfiles-pre-push.log" | head -40 >&2
+  echo "pre-push: tests failed, push stopped. Full log: ${TMPDIR:-/tmp}/dotfiles-pre-push.log" >&2
+  exit 1
+fi
+echo "pre-push: all tests passed"
