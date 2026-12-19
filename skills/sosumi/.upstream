@@ -1,0 +1,3 @@
+source: https://github.com/NSHipster/sosumi.ai.git
+path: plugin/skills/sosumi
+commit: eba94361de7e74e9bb7757224a32c627cd17d741

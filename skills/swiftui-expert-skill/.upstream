@@ -1,0 +1,3 @@
+source: https://github.com/avdlee/swiftui-agent-skill.git
+path: skills/swiftui-expert-skill
+commit: 5d05fea14f6a570b347ff20326a874ed8e4e5c0b

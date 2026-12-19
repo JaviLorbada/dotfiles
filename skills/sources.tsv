@@ -1,0 +1,5 @@
+# Skills that come from another git repo; refresh them with bin/skills-update.
+# name	repo	folder in the repo
+sosumi	https://github.com/NSHipster/sosumi.ai.git	plugin/skills/sosumi
+swiftui-pro	https://github.com/twostraws/swiftui-agent-skill.git	swiftui-pro
+swiftui-expert-skill	https://github.com/avdlee/swiftui-agent-skill.git	skills/swiftui-expert-skill

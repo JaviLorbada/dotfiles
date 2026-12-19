@@ -201,10 +201,12 @@ Run `p10k configure` to set up your prompt.
 ├── bin/
 │   ├── devclean              # Developer cache cleanup, linked into ~/.local/bin
 │   ├── agent-skills-link     # Links a folder of skills for Codex and Claude Code
-│   └── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
+│   ├── codex-config-sync     # Merges shared Codex settings into ~/.codex/config.toml
+│   └── skills-update         # Refreshes skills listed in skills/sources.tsv from upstream
 ├── githooks/
 │   └── pre-commit            # Keeps work details out of commits
 ├── skills/
+│   ├── sources.tsv           # Where the third-party skills come from
 │   └── <skill-name>/         # Skills for Codex and Claude Code
 ├── .zshrc                    # Main ZSH configuration
 ├── .zshrc.local.template     # Template for local secrets
@@ -244,6 +246,10 @@ Add a skill under `skills/<skill-name>/` and rerun `./install.sh`. `bin/agent-sk
 - `~/.claude/skills` for Claude Code, and `~/.claude-work/skills` if a second Claude Code account uses that folder
 
 A skill folder with a `.codex-only` file in it is linked for Codex only. A real folder already in one of those places is moved to `~/.local/share/agent-skills-backup/` first, and a same-named skill in `~/.codex/skills` is moved out so Codex doesn't list it twice. The private extras can link their own skills the same way.
+
+### Updating third-party skills
+
+Skills copied from other repos are listed in `skills/sources.tsv` (name, repo, folder). `skills-update` replaces each one with the upstream folder's current contents, keeps the upstream `LICENSE` beside it, and writes the source commit to `.upstream`. Review the changes with `git diff`, commit, then `git pull` on other Macs. To add one, add a line to `skills/sources.tsv` and run `skills-update`.
 
 ### Sharing Codex settings
 

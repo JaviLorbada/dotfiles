@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Refreshes skills that come from another git repo. They're listed in
+# skills/sources.tsv, one per line, separated by tabs:
+#   <skill-name>  <git repo URL>  <folder of the skill in that repo>
+# Each skill folder is replaced with the upstream folder's current contents.
+# The upstream LICENSE is kept next to it, and .upstream records the source
+# and commit. Review the changes with `git diff`, then commit them.
+#
+# Usage: skills-update [skills-dir]     (default: this repo's skills/)
+set -euo pipefail
+
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+dir="${1:-$(cd "$(dirname "$self")/../skills" && pwd)}"
+manifest="$dir/sources.tsv"
+[ -f "$manifest" ] || { echo "No $manifest"; exit 1; }
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+while IFS=$'\t' read -r name repo path; do
+  [[ -z "${name:-}" || "$name" == \#* ]] && continue
+  echo "Updating $name from $repo ($path)"
+  clone="$tmp/$name"
+  if ! git clone -q --depth 1 --filter=blob:none --sparse "$repo" "$clone" ||
+     ! git -C "$clone" sparse-checkout set "$path" 2>/dev/null ||
+     [ ! -f "$clone/$path/SKILL.md" ]; then
+    echo "  couldn't find $path/SKILL.md upstream; left $name as it is"
+    continue
+  fi
+  mkdir -p "$dir/$name"
+  rsync -a --delete --exclude .git --exclude .codex-only "$clone/$path/" "$dir/$name/"
+  if [ ! -f "$dir/$name/LICENSE" ] && [ -f "$clone/LICENSE" ]; then
+    cp "$clone/LICENSE" "$dir/$name/LICENSE"
+  fi
+  printf 'source: %s\npath: %s\ncommit: %s\n' \
+    "$repo" "$path" "$(git -C "$clone" rev-parse HEAD)" > "$dir/$name/.upstream"
+done < "$manifest"
+
+echo
+if git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+  changes="$(git -C "$dir" status --short -- .)"
+  if [ -n "$changes" ]; then
+    echo "Changed skills (review with git diff, then commit):"
+    echo "$changes"
+  else
+    echo "All upstream skills are already up to date."
+  fi
+fi
